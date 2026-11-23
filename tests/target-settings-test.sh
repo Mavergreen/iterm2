@@ -155,10 +155,12 @@ printf 'include("%s")\nmessage("LANGUAGES: ${ITERM_LANGUAGES}")\n' "$REPO_ROOT/c
 [ "$("$CMAKE" -P "$T/read-ship.cmake" 2>&1)" = "LANGUAGES: C;OBJC" ] || fail "shipping_table_languages: 3.0.15 is not C;OBJC"
 # spec: BUILD.md "Targets" -- the Recaulk recipes come with the table: each upstream selects its own, and the
 #       shipping table keeps exactly the ones it had
-for id in appkit-accessibility-v3 appkit-control-v2 foundation-filemanager-v2 appkit-viewcontroller-v2 foundation-objcruntime-macros-v2 corefoundation-availability-v1 foundation-string-contains-v1; do
+for id in appkit-accessibility-v4 appkit-control-v2 foundation-filemanager-v3 appkit-viewcontroller-v2 foundation-objcruntime-v3 corefoundation-availability-v1 foundation-string-v2 appkit-view-v3 appkit-window-v4 appkit-alert-v2 appkit-application-v1 appkit-tabview-v1 appkit-tabviewitem-v1 appkit-nib-v1 appkit-attributedstring-v1 appkit-textattachment-v1; do
   grep -q "^METADATA: .*$id" "$T/table.txt" || fail "candidate_table_metadata_ids: no $id"
 done
-grep -q '^METADATA: .*foundation-objcruntime-macros-v1' "$T/table.txt" && fail "candidate_table_metadata_ids: still selects foundation-objcruntime-macros-v1"
+for id in foundation-objcruntime-macros-v1 foundation-objcruntime-macros-v2 foundation-array-generics-v2 appkit-view-properties-v2 appkit-alert-style-v1; do
+  grep -q "^METADATA: .*$id\(;\|\$\)" "$T/table.txt" && fail "candidate_table_metadata_ids: still selects $id, which a combined recipe contains"
+done
 printf 'include("%s")\nmessage("${ITERM_METADATA_IDS}")\n' "$REPO_ROOT/cmake/targets/3.0.15.cmake" > "$T/read-ship-ids.cmake"
 [ "$("$CMAKE" -P "$T/read-ship-ids.cmake" 2>&1)" = "foundation-array-generics-v2;foundation-dictionary-generics-v1;foundation-set-generics-v1;foundation-orderedset-generics-v1;foundation-maptable-generics-v1;foundation-enumerator-generics-v1;foundation-directoryenumerator-generics-v1;foundation-objcruntime-macros-v1;foundation-rectedge-v1;appkit-view-properties-v1;appkit-control-properties-v1;appkit-cell-properties-v1;appkit-textfield-properties-v1;appkit-windowcontroller-properties-v1;appkit-event-stage-v1;appkit-window-v1;appkit-titlebar-accessory-v1;appkit-searchfield-delegate-v1;appkit-textalignment-v1;webkit-wkwebview-v1;launchservices-default-app-v2" ] \
   || fail "shipping_table_metadata_ids: 3.0.15's recipes changed"
