@@ -1,0 +1,27 @@
+iTermPowerManager.m compares against kIOPSACPowerValue, from IOPSKeys.h.
+
+IOPSGetProvidingPowerSourceType returns "AC Power" on external power.
+Upstream compares it with kIOPMACPowerKey, which the 10.9 SDK does not
+define, so the file did not compile. kIOPSACPowerValue is the same string,
+is defined in IOPSKeys.h by every SDK from 10.9 on, and is the name
+IOPSKeys.h documents for this value.
+
+--- a/sources/iTermPowerManager.m
++++ b/sources/iTermPowerManager.m
+@@ -9,6 +9,7 @@
+ #import "iTermPreferences.h"
+ #import "NSTimer+iTerm.h"
+ #import <IOKit/ps/IOPowerSources.h>
++#import <IOKit/ps/IOPSKeys.h>
+ 
+ NSString *const iTermPowerManagerStateDidChange = @"iTermPowerManagerStateDidChange";
+ NSString *const iTermPowerManagerMetalAllowedDidChangeNotification = @"iTermPowerManagerMetalAllowedDidChangeNotification";
+@@ -21,7 +22,7 @@
+ 
+ static BOOL iTermPowerManagerIsConnectedToPower(void) {
+     CFStringRef source = IOPSGetProvidingPowerSourceType(NULL);
+-    return [@kIOPMACPowerKey isEqualToString:(__bridge NSString *)(source)];
++    return [@kIOPSACPowerValue isEqualToString:(__bridge NSString *)(source)];
+ }
+ 
+ static void iTermPowerManagerSourceDidChange(void *context) {

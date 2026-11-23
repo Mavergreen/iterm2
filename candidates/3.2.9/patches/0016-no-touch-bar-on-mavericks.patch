@@ -1,0 +1,102 @@
+No touch bar on Mavericks: ITERM_NO_TOUCH_BAR compiles it out.
+
+10.9 hardware has no touch bar, and its SDK declares none of the touch bar
+API (10.12.2). Under ITERM_NO_TOUCH_BAR, the PseudoTerminal (TouchBar)
+category keeps its four methods as no-ops, its two item properties are
+plain ids that nothing sets, PTYTextView declares no touchBar property, and
+the application delegate does not ask for the Customize Touch Bar item.
+
+--- a/sources/PseudoTerminal+Private.h
++++ b/sources/PseudoTerminal+Private.h
+@@ -12,10 +12,16 @@
+ 
+ @interface PseudoTerminal()
+ 
++#ifdef ITERM_NO_TOUCH_BAR
++// platform: never set on 10.9, which has no touch bar
++@property (nonatomic, retain) id tabsTouchBarItem;
++@property (nonatomic, retain) id autocompleteCandidateListItem;
++#else
+ ITERM_IGNORE_PARTIAL_BEGIN
+ @property (nonatomic, retain) NSCustomTouchBarItem *tabsTouchBarItem;
+ @property (nonatomic, retain) NSCandidateListTouchBarItem<NSString *> *autocompleteCandidateListItem;
+ ITERM_IGNORE_PARTIAL_END
++#endif
+ @property(nonatomic, readonly) BOOL wellFormed;
+ 
+ // This is a reference to the window's content view, here for convenience because it has
+--- a/sources/PseudoTerminal+TouchBar.h
++++ b/sources/PseudoTerminal+TouchBar.h
+@@ -8,11 +8,16 @@
+ 
+ #import "PseudoTerminal.h"
+ 
++#ifdef ITERM_NO_TOUCH_BAR
++// platform: 10.9 hardware has no touch bar; these are no-ops (see the .m)
++@interface PseudoTerminal (TouchBar)
++#else
+ @interface PseudoTerminal (TouchBar) <
+     NSCandidateListTouchBarItemDelegate,
+     NSTouchBarDelegate,
+     NSScrubberDelegate,
+     NSScrubberDataSource>
++#endif
+ 
+ - (void)updateTouchBarIfNeeded:(BOOL)force;
+ - (void)updateTouchBarFunctionKeyLabels;
+--- a/sources/PseudoTerminal+TouchBar.m
++++ b/sources/PseudoTerminal+TouchBar.m
+@@ -7,6 +7,20 @@
+ //
+ 
+ #import "PseudoTerminal+TouchBar.h"
++
++#ifdef ITERM_NO_TOUCH_BAR
++// platform: 10.9 hardware has no touch bar, and its SDK declares none of the API this category uses
++@implementation PseudoTerminal (TouchBar)
++- (void)updateTouchBarIfNeeded:(BOOL)force {
++}
++- (void)updateTouchBarFunctionKeyLabels {
++}
++- (void)updateTouchBarWithWordAtCursor:(NSString *)word {
++}
++- (void)updateColorPresets {
++}
++@end
++#else
+ #import "PseudoTerminal+Private.h"
+ 
+ #import "DebugLogging.h"
+@@ -601,3 +615,4 @@
+ 
+ ITERM_IGNORE_PARTIAL_END
+ 
++#endif  // ITERM_NO_TOUCH_BAR
+--- a/sources/PTYTextView.m
++++ b/sources/PTYTextView.m
+@@ -126,7 +126,9 @@
+ @property(nonatomic, retain) iTermFindCursorView *findCursorView;
+ @property(nonatomic, retain) NSWindow *findCursorWindow;  // For find-cursor animation
+ @property(nonatomic, retain) iTermQuickLookController *quickLookController;
++#ifndef ITERM_NO_TOUCH_BAR
+ @property(strong, readwrite, nullable) NSTouchBar *touchBar NS_AVAILABLE_MAC(10_12_2);
++#endif
+ 
+ // Set when a context menu opens, nilled when it closes. If the data source changes between when we
+ // ask the context menu to open and when the main thread enters a tracking runloop, the text under
+--- a/sources/iTermApplicationDelegate.m
++++ b/sources/iTermApplicationDelegate.m
+@@ -1058,11 +1058,13 @@
+ 
+ - (void)applicationDidFinishLaunching:(NSNotification *)aNotification {
+     [self warnAboutChangeToDefaultPasteBehavior];
++#ifndef ITERM_NO_TOUCH_BAR
+     if (IsTouchBarAvailable()) {
+         ITERM_IGNORE_PARTIAL_BEGIN
+         NSApp.automaticCustomizeTouchBarMenuItemEnabled = YES;
+         ITERM_IGNORE_PARTIAL_END
+     }
++#endif
+ 
+     if ([iTermAdvancedSettingsModel enableAPIServer]) {
+         _apiHelper = [[iTermAPIHelper alloc] init];
