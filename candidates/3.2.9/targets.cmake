@@ -9,29 +9,31 @@
 #   dispositions").
 set(ITERM_LANGUAGES C OBJC CXX OBJCXX)
 # The Recaulk SDK-metadata recipes (cmake/ITermMetadata.cmake): 3.0.15's, with the newer versions Recaulk
-# made for 3.2.9 in their place (appkit-event-v2 includes appkit-event-stage-v1; foundation-filemanager-v2 and
-# appkit-viewcontroller-v2 combine pairs that edit one header), and the new ones (Recaulk 20261123.2).
+# made for 3.2.9 in their place, and the new ones (Recaulk 20261123.3). Each combined recipe contains the
+# one it replaces on the same header (foundation-array-v3 the generics recipe, appkit-view-v3
+# appkit-view-properties-v2 and NSVisualEffectView, appkit-alert-v2 appkit-alert-style-v1, and so on), since
+# two recipes may not edit one header.
 # Declarations only, so their uses still need guards on 10.9: appkit-viewcontroller-v2's viewWillAppear and
-# viewDidLayout are never sent there; appkit-accessibility-v2's NSAccessibilityElement class is nil there;
+# viewDidLayout are never sent there; appkit-accessibility-v4's NSAccessibilityElement class is nil there;
 # appkit-color-separator-v1's +separatorColor is 10.14; 10.9 has no accessibility* methods, so calling super's or
 # setting one on a plain view or cell needs respondsToSelector: first.
 set(ITERM_METADATA_IDS
-  foundation-array-generics-v2
-  foundation-dictionary-generics-v1
-  foundation-set-generics-v1
-  foundation-orderedset-generics-v1
-  foundation-maptable-generics-v1
-  foundation-enumerator-generics-v1
-  foundation-filemanager-v2
-  foundation-objcruntime-macros-v2
-  foundation-rectedge-v1
-  appkit-view-properties-v2
+  foundation-array-v3
+  foundation-dictionary-v2
+  foundation-set-v2
+  foundation-orderedset-v2
+  foundation-maptable-v2
+  foundation-enumerator-v2
+  foundation-filemanager-v3
+  foundation-objcruntime-v3
+  foundation-geometry-v2
+  appkit-view-v3
   appkit-control-v2
   appkit-cell-properties-v4
   appkit-textfield-properties-v1
   appkit-windowcontroller-properties-v1
   appkit-event-v2
-  appkit-window-v3
+  appkit-window-v4
   appkit-viewcontroller-v2
   appkit-searchfield-delegate-v1
   appkit-textalignment-v1
@@ -39,18 +41,24 @@ set(ITERM_METADATA_IDS
   launchservices-default-app-v2
   corefoundation-availability-v1
   appkit-compositing-v1
-  appkit-alert-style-v1
+  appkit-alert-v2
   appkit-buttoncell-names-v1
-  appkit-accessibility-v3
-  foundation-filecoordinator-v1
-  foundation-string-contains-v1
-  foundation-kvo-change-key-v1
+  appkit-accessibility-v4
+  foundation-filecoordinator-v2
+  foundation-string-v2
+  foundation-keyvalueobserving-v2
   appkit-color-separator-v1
   appkit-appearance-name-v1
   appkit-menuitem-identifier-v1
-  foundation-url-file-url-v1
-  foundation-attributed-string-key-v1
-  appkit-tablecolumn-title-v1)
+  foundation-url-v2
+  foundation-attributedstring-v2
+  appkit-tablecolumn-title-v1
+  appkit-application-v1
+  appkit-tabview-v1
+  appkit-tabviewitem-v1
+  appkit-nib-v1
+  appkit-attributedstring-v1
+  appkit-textattachment-v1)
 # Drivers only this upstream builds, each tests/drivers/<name>-driver.m.
 set(ITERM_TABLE_DRIVERS metal-unavailable)
 set(ITERM_TARGETS iTerm2 iTerm2Shared iTerm2SharedARC SSKeychain image_decoder)
