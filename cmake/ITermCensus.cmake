@@ -14,23 +14,27 @@
 #     DEFINES        space-separated NAME or NAME=VALUE (VALUE bare, or "quoted" without spaces), or empty:
 #                    what the product build defines for that target (3.0.15's ITERM_UPDATER_BUNDLE_ID)
 #     METADATA       ON | OFF: the Recaulk SDK-metadata overlay
+#     OBJC_WEAK      ON | OFF: -fobjc-weak (__weak under manual reference counting), as the row's OBJC_WEAK
+#     CXX_STANDARD   the row's CXX_STANDARD for C++ and Objective-C++ (c++11, gnu++11, ...), or empty
 #   Each block is copied by hand from that candidate's pbxproj, like ITermTargets.cmake's rows; a missing,
 #   repeated or unknown key, or a target PROJECT does not have, is refused, never defaulted.
 #   LIST_FILE gets one "<prefix>\t<target>" line per target (census_<prefix> is its object library).
 #
 # spec: BUILD.md "Census" -- compiled at -O0 with no error limit: the census wants every diagnostic, not code.
 
-set(_ITERM_CENSUS_KEYS TARGET PREFIX ARC PREFIX_HEADER C_STANDARD C_EXTENSIONS INCLUDES DEFINES METADATA)
+set(_ITERM_CENSUS_KEYS TARGET PREFIX ARC PREFIX_HEADER C_STANDARD C_EXTENSIONS INCLUDES DEFINES METADATA OBJC_WEAK CXX_STANDARD)
 
 function(_iterm_census_check key value where)
   if(key STREQUAL "TARGET")
     set(re "^[A-Za-z0-9 _.+-]+$")
   elseif(key STREQUAL "PREFIX")
     set(re "^[A-Z0-9_]+$")
-  elseif(key MATCHES "^(ARC|C_EXTENSIONS|METADATA)$")
+  elseif(key MATCHES "^(ARC|C_EXTENSIONS|METADATA|OBJC_WEAK)$")
     set(re "^(ON|OFF)$")
   elseif(key STREQUAL "C_STANDARD")
     set(re "^(99|11)$")
+  elseif(key STREQUAL "CXX_STANDARD")
+    set(re "^((c|gnu)\\+\\+(98|11|14|17|20))?$")
   elseif(key STREQUAL "PREFIX_HEADER")
     set(re "^([A-Za-z0-9_+-][A-Za-z0-9_./+-]*)?$")
   elseif(key STREQUAL "DEFINES")
@@ -142,6 +146,12 @@ function(iterm_census)
     target_compile_options(${t} PRIVATE -O0 -ferror-limit=0)
     if(B${i}_ARC)
       target_compile_options(${t} PRIVATE "$<$<COMPILE_LANGUAGE:OBJC,OBJCXX>:-fobjc-arc>")
+    endif()
+    if(B${i}_OBJC_WEAK)
+      target_compile_options(${t} PRIVATE "$<$<COMPILE_LANGUAGE:OBJC,OBJCXX>:-fobjc-weak>")
+    endif()
+    if(NOT B${i}_CXX_STANDARD STREQUAL "")
+      target_compile_options(${t} PRIVATE "$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-std=${B${i}_CXX_STANDARD}>")
     endif()
     if(NOT B${i}_PREFIX_HEADER STREQUAL "")
       if(NOT EXISTS "${A_SOURCE_DIR}/${B${i}_PREFIX_HEADER}")

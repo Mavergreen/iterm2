@@ -84,6 +84,18 @@ printf 'APP\tApp\n' > "$T/cls/build/census-targets.tsv"
 if sh "$REPO_ROOT/build/census-classify.sh" "$T/cls/build.log" "$T/cls/build" "$T/cls" >"$T/log" 2>&1; then fail "uncompiled_source_refused: classified as if compiled"; fi
 grep -q 'never compiled' "$T/log" || fail "uncompiled_source_refused: $(tail -1 "$T/log")"
 
+# spec: BUILD.md "Census" -- OBJC_WEAK and CXX_STANDARD reach the compile as the product build passes them
+cc="$T/out/build/compile_commands.json"
+if [ -f "$cc" ]; then
+  grep '"command"' "$cc" | grep 'census_LIB' | grep -q -- '-fobjc-weak' || fail "objc_weak_passed: Lib compiles without -fobjc-weak"
+  if grep '"command"' "$cc" | grep 'census_APP' | grep -q -- '-fobjc-weak'; then fail "objc_weak_passed: App (OBJC_WEAK=OFF) compiles with -fobjc-weak"; fi
+else
+  fail "objc_weak_passed: no compile_commands.json"
+fi
+sed 's/^CXX_STANDARD=.*/CXX_STANDARD=gnu++99/' "$T/src/settings" > "$T/bad-cxx"
+if census "$T/bad-cxx" "$T/out5"; then fail "cxx_standard_validated: gnu++99 was accepted"; fi
+grep -q 'CXX_STANDARD' "$T/log" || fail "cxx_standard_validated: the refusal does not name CXX_STANDARD: $(tail -3 "$T/log")"
+
 sed '/^TARGET=Lib$/s/Lib/Nope/' "$T/src/settings" > "$T/bad-target"
 if census "$T/bad-target" "$T/out2"; then fail "unknown_target_refused: a target the project lacks was accepted"; fi
 grep -q 'Nope' "$T/log" || fail "unknown_target_refused: the refusal does not name the target: $(tail -3 "$T/log")"
