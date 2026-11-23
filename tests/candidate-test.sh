@@ -41,6 +41,14 @@ for c in "$REPO_ROOT"/candidates/*/; do
       want=$(awk -v r="set(ITERM_ROW_$row" '$0==r{f=1;next} f&&/^set\(/{f=0} f' "$t" | sed -n 's/.*DEFINES \([^ )]*\).*/\1/p')
       got=$(awk -v r="TARGET=$row" '$0==r{f=1;next} f&&/^$/{f=0} f' "$c/census-settings" | sed -n 's/^DEFINES=//p')
       [ "$want" = "$got" ] || fail "census_defines_match_table: $name $row defines '$got' in census-settings, '$want' in targets.cmake"
+      blk=$(awk -v r="set(ITERM_ROW_$row" '$0==r{f=1;next} f&&/^set\(/{f=0} f' "$t")
+      cblk=$(awk -v r="TARGET=$row" '$0==r{f=1;next} f&&/^$/{f=0} f' "$c/census-settings")
+      want=$(printf '%s\n' "$blk" | sed -n 's/.*OBJC_WEAK \([A-Z]*\).*/\1/p'); [ -n "$want" ] || want=OFF
+      got=$(printf '%s\n' "$cblk" | sed -n 's/^OBJC_WEAK=//p')
+      [ "$want" = "$got" ] || fail "census_objc_weak_matches_table: $name $row is '$got' in census-settings, '$want' in targets.cmake"
+      want=$(printf '%s\n' "$blk" | sed -n 's/.*CXX_STANDARD \([^ )]*\).*/\1/p')
+      got=$(printf '%s\n' "$cblk" | sed -n 's/^CXX_STANDARD=//p')
+      [ "$want" = "$got" ] || fail "census_cxx_standard_matches_table: $name $row is '$got' in census-settings, '$want' in targets.cmake"
     done
     for drv in $(sed -n 's/^set(ITERM_TABLE_DRIVERS \(.*\))$/\1/p' "$t"); do
       [ -f "$REPO_ROOT/tests/drivers/$drv-driver.m" ] || fail "table_driver_has_source: $name names driver $drv"
