@@ -155,7 +155,7 @@ printf 'include("%s")\nmessage("LANGUAGES: ${ITERM_LANGUAGES}")\n' "$REPO_ROOT/c
 [ "$("$CMAKE" -P "$T/read-ship.cmake" 2>&1)" = "LANGUAGES: C;OBJC" ] || fail "shipping_table_languages: 3.0.15 is not C;OBJC"
 # spec: BUILD.md "Targets" -- the Recaulk recipes come with the table: each upstream selects its own, and the
 #       shipping table keeps exactly the ones it had
-for id in appkit-accessibility-v2 foundation-filemanager-v2 appkit-viewcontroller-v2 foundation-objcruntime-macros-v2 corefoundation-availability-v1 foundation-string-contains-v1; do
+for id in appkit-accessibility-v3 appkit-control-v2 foundation-filemanager-v2 appkit-viewcontroller-v2 foundation-objcruntime-macros-v2 corefoundation-availability-v1 foundation-string-contains-v1; do
   grep -q "^METADATA: .*$id" "$T/table.txt" || fail "candidate_table_metadata_ids: no $id"
 done
 grep -q '^METADATA: .*foundation-objcruntime-macros-v1' "$T/table.txt" && fail "candidate_table_metadata_ids: still selects foundation-objcruntime-macros-v1"

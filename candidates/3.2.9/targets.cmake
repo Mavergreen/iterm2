@@ -10,11 +10,11 @@
 set(ITERM_LANGUAGES C OBJC CXX OBJCXX)
 # The Recaulk SDK-metadata recipes (cmake/ITermMetadata.cmake): 3.0.15's, with the newer versions Recaulk
 # made for 3.2.9 in their place (appkit-event-v2 includes appkit-event-stage-v1; foundation-filemanager-v2 and
-# appkit-viewcontroller-v2 combine pairs that edit one header), and the new ones (Recaulk 20261123.1).
+# appkit-viewcontroller-v2 combine pairs that edit one header), and the new ones (Recaulk 20261123.2).
 # Declarations only, so their uses still need guards on 10.9: appkit-viewcontroller-v2's viewWillAppear and
 # viewDidLayout are never sent there; appkit-accessibility-v2's NSAccessibilityElement class is nil there;
-# appkit-color-separator-v1's +separatorColor is 10.14.
-# Not yet selected: appkit-control-single-line-v1 edits NSControl.h, as appkit-control-properties-v1 does.
+# appkit-color-separator-v1's +separatorColor is 10.14; 10.9 has no accessibility* methods, so calling super's or
+# setting one on a plain view or cell needs respondsToSelector: first.
 set(ITERM_METADATA_IDS
   foundation-array-generics-v2
   foundation-dictionary-generics-v1
@@ -25,9 +25,9 @@ set(ITERM_METADATA_IDS
   foundation-filemanager-v2
   foundation-objcruntime-macros-v2
   foundation-rectedge-v1
-  appkit-view-properties-v1
-  appkit-control-properties-v1
-  appkit-cell-properties-v3
+  appkit-view-properties-v2
+  appkit-control-v2
+  appkit-cell-properties-v4
   appkit-textfield-properties-v1
   appkit-windowcontroller-properties-v1
   appkit-event-v2
@@ -41,11 +41,16 @@ set(ITERM_METADATA_IDS
   appkit-compositing-v1
   appkit-alert-style-v1
   appkit-buttoncell-names-v1
-  appkit-accessibility-v2
+  appkit-accessibility-v3
   foundation-filecoordinator-v1
   foundation-string-contains-v1
   foundation-kvo-change-key-v1
-  appkit-color-separator-v1)
+  appkit-color-separator-v1
+  appkit-appearance-name-v1
+  appkit-menuitem-identifier-v1
+  foundation-url-file-url-v1
+  foundation-attributed-string-key-v1
+  appkit-tablecolumn-title-v1)
 # Drivers only this upstream builds, each tests/drivers/<name>-driver.m.
 set(ITERM_TABLE_DRIVERS metal-unavailable)
 set(ITERM_TARGETS iTerm2 iTerm2Shared iTerm2SharedARC SSKeychain image_decoder)
