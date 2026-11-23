@@ -1,0 +1,18 @@
+iTermCPUProfiler cancels its timer with dispatch_source_cancel.
+
+Upstream calls dispatch_cancel, the type-generic macro that 10.12's
+libdispatch added. 10.9 has none, so the file did not compile. The timer is
+a dispatch_source_t, and dispatch_source_cancel is what that macro expands
+to for one.
+
+--- a/sources/iTermCPUProfiler.m
++++ b/sources/iTermCPUProfiler.m
+@@ -185,7 +185,7 @@
+     });
+     dispatch_resume(_profilerTimer);
+     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(duration * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+-        dispatch_cancel(self->_profilerTimer);
++        dispatch_source_cancel(self->_profilerTimer);
+         self->_profilerTimer = nil;
+         completion([[iTermCPUProfile alloc] initWithSnapshots:snapshots]);
+     });
