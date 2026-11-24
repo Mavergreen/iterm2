@@ -110,6 +110,27 @@ if [ -n "${ITERM_CANDIDATE_BUILD_DIR:-}" ]; then
   grep -q '"compat": "PASS"' "$ev/evidence/findings.json" 2>/dev/null || fail "candidate_links: compat is not PASS"
   grep -q '"build_status": "PASS"' "$ev/evidence/findings.json" 2>/dev/null || fail "candidate_links: build_status is not PASS"
 fi
+# spec: plan 2026-11-22-iterm2-3.2.9-compiles Task 4 -- given a census of the candidate
+#       (ITERM_CANDIDATE_CENSUS, with ITERM_CANDIDATE_NAME, default 3.2.9), no target compiles a different number
+#       of files or fails more than the recorded candidates/<name>/census-summary.tsv, and every file that fails
+#       is one the targets table leaves out of the build (EXCLUDE_SOURCES): nothing the build compiles fails
+if [ -n "${ITERM_CANDIDATE_CENSUS:-}" ]; then
+  cn=${ITERM_CANDIDATE_NAME:-3.2.9}; rec="$REPO_ROOT/candidates/$cn/census-summary.tsv"
+  [ -f "$rec" ] || fail "census_not_worse: no candidates/$cn/census-summary.tsv"
+  tail -n +2 "$ITERM_CANDIDATE_CENSUS/summary.tsv" | while IFS="$(printf '\t')" read -r tgt comp ok err; do
+    r=$(awk -F'\t' -v t="$tgt" '$1 == t' "$rec")
+    [ -n "$r" ] || { echo "census_not_worse: $tgt is not recorded"; continue; }
+    [ "$(echo "$r" | cut -f2)" = "$comp" ] || echo "census_not_worse: $tgt compiles $comp, recorded $(echo "$r" | cut -f2)"
+    [ "$err" -le "$(echo "$r" | cut -f4)" ] || echo "census_not_worse: $tgt fails $err, recorded $(echo "$r" | cut -f4)"
+  done > "${TMPDIR:-/tmp}/census-worse.$$"
+  [ ! -s "${TMPDIR:-/tmp}/census-worse.$$" ] || { cat "${TMPDIR:-/tmp}/census-worse.$$" >&2; fail "census_not_worse"; }
+  rm -f "${TMPDIR:-/tmp}/census-worse.$$"
+  excluded=$(sed -n '/EXCLUDE_SOURCES/,/^ *[A-Z_]* [^/]*$\|)/p' "$REPO_ROOT/candidates/$cn/targets.cmake" | grep -o 'sources/[^ )]*')
+  stray=$(awk -F'\t' 'NR > 1 && $3 != "ok" { print $2 }' "$ITERM_CANDIDATE_CENSUS/census.tsv" | sed 's|.*/source/||' | while read -r f; do
+    printf '%s\n' "$excluded" | grep -qx "$f" || echo "$f"
+  done)
+  [ -z "$stray" ] || fail "census_fails_only_excluded: the build compiles failing files: $stray"
+fi
 [ "$n" -gt 0 ] || fail "candidates: none found"
 [ "$fails" -eq 0 ] || { echo "candidate-test: $fails failure(s)" >&2; exit 1; }
 echo "candidate-test: OK"
