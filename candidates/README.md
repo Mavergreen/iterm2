@@ -29,10 +29,10 @@ then measure what it still needs from Mavericks:
 
 Chosen by the maintainer on 2026-11-22; the research is in `recommendation.md` under
 `.superpowers/research/2026-11-22-upstream-boundary/` (not tracked). Shipping patches 0001, 0007, 0010
-and 0011 apply unchanged; 0002, 0005 and 0009 are upstream's own code by 3.2.9; 0003, 0004, 0006, 0008 and
-0012 must be ported again. shipyard's exporter (v1.0.810 and later) lists the Metal shaders as not
+and 0011 apply unchanged; 0002, 0005 and 0009 are upstream's own code by 3.2.9; 0003 and 0004 are ported as
+0018 and 0019; 0006, 0008 and 0012 must be ported again. shipyard's exporter (v1.0.810 and later) lists the Metal shaders as not
 compiled; the build leaves them out, since 10.9 has no Metal. Patch 0013 makes the legacy renderer always
 draw (`ITERM_NO_METAL`, which the table and the census settings define), and the table leaves out the
 renderer's 37 sources. Patch 0014 includes `<sys/socket.h>` where upstream relied on Clang modules, which
-this build does not enable. Patch 0015 compares against `kIOPSACPowerValue`, which 10.9 defines, where upstream uses `kIOPMACPowerKey`, which it does not. Patch 0016 compiles the touch bar out under `ITERM_NO_TOUCH_BAR`, since 10.9 hardware has none; Recaulk declines to declare it for the same reason. Patch 0017 cancels the CPU profiler's timer with `dispatch_source_cancel`, since 10.9's libdispatch has no `dispatch_cancel`. With Recaulk 20261123.3, and the census passing each row's OBJC_WEAK and CXX_STANDARD, the census compiles 462 of 515 files cleanly. Configure gets past the targets and stops at the
+this build does not enable. Patch 0015 compares against `kIOPSACPowerValue`, which 10.9 defines, where upstream uses `kIOPMACPowerKey`, which it does not. Patch 0016 compiles the touch bar out under `ITERM_NO_TOUCH_BAR`, since 10.9 hardware has none; Recaulk declines to declare it for the same reason. Patch 0017 cancels the CPU profiler's timer with `dispatch_source_cancel`, since 10.9's libdispatch has no `dispatch_cancel`. Patch 0018 is 0003 (no NMSSH; every scp transfer fails with its reason), unchanged in substance. Patch 0019 is 0004 (the family updater instead of Sparkle); 3.2.9's Check for Updates is `checkForUpdatesFromMenu:`, which now launches it, and the table's rows carry 3.0.15's `UPDATER_ID` and product sources, as the census settings carry `UPDATER_ID`. With Recaulk 20261124.1, and the census passing each row's OBJC_WEAK and CXX_STANDARD, the census compiles 463 of 515 files cleanly. Configure gets past the targets and stops at the
 resources: `resources/compiled.tsv` lists 3.0.15's compiled resources, and 3.2.9 needs its own.

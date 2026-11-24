@@ -1,0 +1,311 @@
+Updates: the family updater instead of the embedded Sparkle.
+
+The old Sparkle framework is not bundled (maintainer decision 2026-11-07). This
+removes the imports, the appcast defaults iTerm2 wrote for Sparkle, and Sparkle's
+version comparator, replaced by iTermFamilyVersionIsNewer
+(product/iTermFamilyVersion.m), which orders versions the same way for the four
+incompatible-software checks. In General preferences, "Check for updates
+automatically" becomes the family updater's own SUEnableAutomaticChecks, kept in its
+defaults domain (product/iTermFamilyUpdaterPreferences.m), and "Check for test
+releases" is hidden: the family has no such channel. checkForUpdates: launches the family updater, ITERM_UPDATER_BUNDLE_ID (from
+shipyard's product registry), with --user; if it is not installed, or cannot be opened,
+an alert says which and names ITERM_RELEASES_URL.
+
+Upstream's restart handling stays: Sparkle's will-restart notification sets
+sparkleRestarting, so a quit for an update leaves restorable sessions' jobs running
+for the relaunch. The family updater runs in its own process, so the notification
+now comes from its post-update helper (product/restart-for-update.m) on the
+distributed center. Since any process in the session can post there, the flag
+counts for 60 s only (MavericksiTerm2UpdateRestartSeconds overrides it) and a
+declined quit clears it. Once a quit begins within that window, its decision
+holds however long the quit prompt stays open. The app acknowledges the
+notification, and the helper quits it only after that acknowledgement, since
+the helper's quit request may otherwise arrive first. A declined quit tells the
+helper, which then stops waiting.
+
+3.2.9: Check for Updates is checkForUpdatesFromMenu:, which now calls checkForUpdates:,
+and so does the warning about an old nightly build. MainMenu.nib still connects its
+SUUpdater object to the delegate's suUpdater outlet, now typed id; nothing sends it anything.
+
+--- a/sources/iTermApplicationDelegate.m
++++ b/sources/iTermApplicationDelegate.m
+@@ -105,7 +105,8 @@
+ #include <sys/stat.h>
+ #include <unistd.h>
+ 
+-@import Sparkle;
++// Mavericks iTerm2: defined in product/iTermFamilyVersion.m, linked into the app.
++BOOL iTermFamilyVersionIsNewer(NSString *version, NSString *other);
+ 
+ static NSString *kUseBackgroundPatternIndicatorKey = @"Use background pattern indicator";
+ NSString *kUseBackgroundPatternIndicatorChangedNotification = @"kUseBackgroundPatternIndicatorChangedNotification";
+@@ -167,7 +168,9 @@
+     IBOutlet NSMenuItem *showFullScreenTabs;
+     IBOutlet NSMenuItem *useTransparency;
+     IBOutlet NSMenuItem *maximizePane;
+-    IBOutlet SUUpdater * suUpdater;
++    // Mavericks iTerm2: MainMenu.nib connects this to its SUUpdater object, product/SUUpdater.m's
++    // stand-in. Nothing sends it anything: checkForUpdatesFromMenu: launches the family updater.
++    IBOutlet id suUpdater;
+     IBOutlet NSMenuItem *_showTipOfTheDay;  // Here because we must remove it for older OS versions.
+     BOOL secureInputDesired_;
+     BOOL quittingBecauseLastWindowClosed_;
+@@ -190,6 +193,8 @@
+     id<NSObject> _appNapStoppingActivity;
+ 
+     BOOL _sparkleRestarting;  // Is Sparkle about to restart the app?
++    NSTimeInterval _sparkleRestartingSince;  // Mavericks iTerm2: when the notification came.
++    BOOL _sparkleRestartLatched;  // Mavericks iTerm2: a quit for the update has begun.
+ 
+     int _secureInputCount;
+ 
+@@ -271,6 +276,7 @@
+ 
+ - (void)dealloc {
+     [[NSNotificationCenter defaultCenter] removeObserver:self];
++    [[NSDistributedNotificationCenter defaultCenter] removeObserver:self];
+     [[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:self];
+     [_appNapStoppingActivity release];
+     [super dealloc];
+@@ -664,6 +670,7 @@
+ 
+ - (NSApplicationTerminateReply)applicationShouldTerminate:(NSNotification *)theNotification {
+     DLog(@"applicationShouldTerminate:");
++    [self latchUpdateRestartIfPending];
+     NSArray *terminals;
+ 
+     terminals = [[iTermController sharedInstance] terminals];
+@@ -721,6 +728,7 @@
+ 
+         if ([alert runModal] != NSAlertFirstButtonReturn) {
+             DLog(@"User declined to quit");
++            [self updateRestartWasDeclined];
+             return NSTerminateCancel;
+         }
+     }
+@@ -1044,12 +1052,6 @@
+ 
+     [self complainIfNightlyBuildIsTooOld];
+ 
+-    // Set the Appcast URL and when it changes update it.
+-    [[iTermController sharedInstance] refreshSoftwareUpdateUserDefaults];
+-    [iTermPreferences addObserverForKey:kPreferenceKeyCheckForTestReleases
+-                                  block:^(id before, id after) {
+-                                      [[iTermController sharedInstance] refreshSoftwareUpdateUserDefaults];
+-                                  }];
+     [self openUntitledFileBecameSafe];
+ }
+ 
+@@ -1135,10 +1137,7 @@
+                                                            selector:@selector(workspaceSessionDidResignActive:)
+                                                                name:NSWorkspaceSessionDidResignActiveNotification
+                                                              object:nil];
+-    [[NSNotificationCenter defaultCenter] addObserver:self
+-                                             selector:@selector(sparkleWillRestartApp:)
+-                                                 name:SUUpdaterWillRestartNotification
+-                                               object:nil];
++    [self observeUpdateRestarts];
+ 
+     [[NSNotificationCenter defaultCenter] addObserver:self
+                                              selector:@selector(processTypeDidChange:)
+@@ -1212,10 +1211,91 @@
+     _workspaceSessionActive = NO;
+ }
+ 
++// Mavericks iTerm2: the family updater runs outside this process, so Sparkle's will-restart
++// notification comes from its post-update helper, on the distributed center (BUILD.md "Updates").
++- (void)observeUpdateRestarts {
++    [[NSDistributedNotificationCenter defaultCenter] addObserver:self
++                                                        selector:@selector(sparkleWillRestartApp:)
++                                                            name:@"SUUpdaterWillRestartNotificationName"
++                                                          object:nil];
++}
++
+ - (void)sparkleWillRestartApp:(NSNotification *)notification {
+     [NSApp invalidateRestorableState];
+     [[NSApp windows] makeObjectsPerformSelector:@selector(invalidateRestorableState)];
+     _sparkleRestarting = YES;
++    _sparkleRestartingSince = [NSDate timeIntervalSinceReferenceDate];
++    // Mavericks iTerm2: the helper quits the app only once it knows the flag is set, since its quit
++    // request and this notification travel separately and may arrive in either order.
++    [[NSDistributedNotificationCenter defaultCenter] postNotificationName:@"MavericksiTerm2WillRestartAcknowledged"
++                                                                   object:nil
++                                                                 userInfo:nil
++                                                       deliverImmediately:YES];
++}
++
++// Mavericks iTerm2: a declined quit ends the update's restart, and tells the family updater's helper,
++// which stops waiting for this app to exit.
++- (void)updateRestartWasDeclined {
++    if (_sparkleRestarting || _sparkleRestartLatched) {
++        [[NSDistributedNotificationCenter defaultCenter] postNotificationName:@"MavericksiTerm2RestartDeclined"
++                                                                       object:nil
++                                                                     userInfo:nil
++                                                           deliverImmediately:YES];
++    }
++    _sparkleRestarting = NO;
++    _sparkleRestartLatched = NO;
++}
++
++// Mavericks iTerm2: once a quit for the update has begun, its decision holds however long the quit
++// prompt stays open, so the prompt's promise that sessions will be restored is kept.
++- (void)latchUpdateRestartIfPending {
++    if (self.sparkleRestarting) {
++        _sparkleRestartLatched = YES;
++    }
++}
++
++// Mavericks iTerm2: any process in the login session can post that notification, so it counts only
++// until a quit could have followed it: 60 s, or MavericksiTerm2UpdateRestartSeconds.
++- (BOOL)sparkleRestarting {
++    if (_sparkleRestartLatched) {
++        return YES;
++    }
++    NSTimeInterval window = [[NSUserDefaults standardUserDefaults] doubleForKey:@"MavericksiTerm2UpdateRestartSeconds"];
++    if (window <= 0) {
++        window = 60;
++    }
++    return _sparkleRestarting && [NSDate timeIntervalSinceReferenceDate] - _sparkleRestartingSince < window;
++}
++
++- (IBAction)checkForUpdates:(id)sender {
++    // Mavericks iTerm2: the family updater, not an embedded Sparkle, checks for and installs
++    // updates. --user makes its check user-initiated, so it always shows its window.
++    NSString *bundleId = @ITERM_UPDATER_BUNDLE_ID;
++    NSURL *url = [[NSWorkspace sharedWorkspace] URLForApplicationWithBundleIdentifier:bundleId];
++    NSError *error = nil;
++    if (url &&
++        [[NSWorkspace sharedWorkspace] launchApplicationAtURL:url
++                                                      options:NSWorkspaceLaunchDefault
++                                                configuration:@{ NSWorkspaceLaunchConfigurationArguments: @[ @"--user" ] }
++                                                        error:&error]) {
++        return;
++    }
++    NSAlert *alert = [[[NSAlert alloc] init] autorelease];
++    if (!url) {
++        alert.messageText = @"The updater is not installed";
++        alert.informativeText =
++            [NSString stringWithFormat:@"Mavericks iTerm2 updates itself with its own updater (%@), which "
++                                       @"is not installed. Reinstall Mavericks iTerm2 from %@ to restore it.",
++                                       bundleId, @ITERM_RELEASES_URL];
++    } else {
++        alert.messageText = @"The updater could not be opened";
++        alert.informativeText =
++            [NSString stringWithFormat:@"%@ could not be opened: %@. Reinstall Mavericks iTerm2 from %@ "
++                                       @"to repair it.",
++                                       url.path, error.localizedDescription ?: @"no reason given", @ITERM_RELEASES_URL];
++    }
++    [alert addButtonWithTitle:@"OK"];
++    [alert runModal];
+ }
+ 
+ - (void)itermDidDecodeWindowRestorableState:(NSNotification *)notification {
+@@ -1338,7 +1418,7 @@
+                                silenceable:kiTermWarningTypeSilencableForOneMonth
+                                     window:nil];
+         if (selection == kiTermWarningSelection1) {
+-            [[SUUpdater sharedUpdater] checkForUpdates:nil];
++            [self checkForUpdates:nil];
+         }
+     }
+ }
+@@ -1495,9 +1575,8 @@
+ }
+ 
+ - (BOOL)version:(NSString *)version newerThan:(NSString *)otherVersion {
+-    id<SUVersionComparison> comparator = [SUStandardVersionComparator defaultComparator];
+-    NSInteger result = [comparator compareVersion:version toVersion:otherVersion];
+-    return result == NSOrderedDescending;
++    // Mavericks iTerm2: product/iTermFamilyVersion.m orders versions as Sparkle's comparator did.
++    return iTermFamilyVersionIsNewer(version, otherVersion);
+ }
+ 
+ - (void)notifyAboutIncompatibleVersionOf:(NSString *)name url:(NSString *)urlString upgradeAvailable:(BOOL)upgradeAvailable {
+@@ -1584,7 +1663,7 @@
+ }
+ 
+ - (IBAction)checkForUpdatesFromMenu:(id)sender {
+-    [suUpdater checkForUpdates:(sender)];
++    [self checkForUpdates:sender];
+     /*
+     [[iTermPythonRuntimeDownloader sharedInstance] upgradeIfPossible];
+      */
+--- a/sources/iTermController.h
++++ b/sources/iTermController.h
+@@ -151,10 +151,6 @@
+ - (BOOL)terminalIsObscured:(id<iTermWindowController>)terminal;
+ - (BOOL)terminalIsObscured:(id<iTermWindowController>)terminal threshold:(double)threshold;
+ 
+-// Set Software Update (Sparkle) user defaults keys to reflect settings in
+-// iTerm2's user defaults.
+-- (void)refreshSoftwareUpdateUserDefaults;
+-
+ - (void)addRestorableSession:(iTermRestorableSession *)session;
+ - (void)removeSessionFromRestorableSessions:(PTYSession *)session;
+ - (iTermRestorableSession *)popRestorableSession;
+--- a/sources/iTermController.m
++++ b/sources/iTermController.m
+@@ -1285,24 +1285,6 @@
+     }
+ }
+ 
+-- (void)refreshSoftwareUpdateUserDefaults {
+-    BOOL checkForTestReleases = [iTermPreferences boolForKey:kPreferenceKeyCheckForTestReleases];
+-    NSString *appCast = checkForTestReleases ?
+-        [[NSBundle mainBundle] objectForInfoDictionaryKey:@"SUFeedURLForTesting"] :
+-        [[NSBundle mainBundle] objectForInfoDictionaryKey:@"SUFeedURLForFinal"];
+-    NSURL *url = [NSURL URLWithString:appCast];
+-    NSNumber *shard = @([iTermController shard]);
+-    url = [url URLByAppendingQueryParameter:[NSString stringWithFormat:@"shard=%@", shard]];
+-    [[NSUserDefaults standardUserDefaults] setObject:url.absoluteString forKey:@"SUFeedURL"];
+-    // Allow Sparkle to update from a zip file containing an "iTerm" directory,
+-    // even though our bundle name is now "iTerm2". I had to add this feature
+-    // to my fork of Sparkle so I could change the app's name without breaking
+-    // auto-update. https://github.com/gnachman/Sparkle, commit
+-    // bd6a8df6e63b843f1f8aff79f40bd70907761a99.
+-    [[NSUserDefaults standardUserDefaults] setObject:@"iTerm"
+-                                              forKey:@"SUFeedAlternateAppNameKey"];
+-}
+-
+ - (BOOL)selectionRespectsSoftBoundaries {
+     return [[NSUserDefaults standardUserDefaults] boolForKey:kSelectionRespectsSoftBoundariesKey];
+ }
+--- a/sources/GeneralPreferencesViewController.m
++++ b/sources/GeneralPreferencesViewController.m
+@@ -16,6 +16,10 @@
+ #import "PasteboardHistory.h"
+ #import "WindowArrangements.h"
+ 
++// Mavericks iTerm2: defined in product/iTermFamilyUpdaterPreferences.m.
++BOOL iTermFamilyUpdaterChecksAutomatically(void);
++void iTermSetFamilyUpdaterChecksAutomatically(BOOL checks);
++
+ @interface iTermCustomFolderTextFieldCell : NSTextFieldCell
+ @end
+ 
+@@ -255,13 +259,20 @@
+                     key:kPreferenceKeyAddBonjourHostsToProfiles
+                             type:kPreferenceInfoTypeCheckbox];
+ 
++    // Mavericks iTerm2: the family updater checks on its own schedule, so this checkbox is its
++    // setting, kept in its defaults domain (product/iTermFamilyUpdaterPreferences.m). The family
++    // has no channel of test releases.
+     [self defineControl:_checkUpdate
+                     key:kPreferenceKeyCheckForUpdatesAutomatically
+-                   type:kPreferenceInfoTypeCheckbox];
+-
+-    [self defineControl:_checkTestRelease
+-                    key:kPreferenceKeyCheckForTestReleases
+-                   type:kPreferenceInfoTypeCheckbox];
++                   type:kPreferenceInfoTypeCheckbox
++         settingChanged:^(id sender) {
++             iTermSetFamilyUpdaterChecksAutomatically([sender state] == NSOnState);
++         }
++                 update:^BOOL {
++             _checkUpdate.state = iTermFamilyUpdaterChecksAutomatically() ? NSOnState : NSOffState;
++             return YES;
++         }];
++    [_checkTestRelease setHidden:YES];
+ 
+     // ---------------------------------------------------------------------------------------------
+     info = [self defineControl:_loadPrefsFromCustomFolder
