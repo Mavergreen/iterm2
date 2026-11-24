@@ -77,6 +77,11 @@ after=$(tree_state)
 status=PASS; reasons=""
 blocked() { status=BLOCKED; reasons="$reasons${reasons:+; }$1"; }
 [ "$build_exit" -eq 0 ] || blocked "the build exited $build_exit (build.log)"
+# spec: BUILD.md "Build evidence" -- the targets table's ITERM_COMPAT_ALLOW_SELECTORS (each a deviation declared
+#       in INGREDIENTS.md) are the post-10.9 selectors the guard's list allows; findings.json names them
+allowed=$(cache ITERM_COMPAT_ALLOW_SELECTORS)
+allow_sel=$(printf '%s' "$allowed" | tr ';' '|')
+allowed_json=$(printf '%s' "$allowed" | tr ';' '\n' | sed '/^$/d; s/.*/"&"/' | paste -sd, - | sed 's/,/, /g')
 out="$B/$OUTPUT"
 inventory=""
 compat=UNMEASURED
@@ -96,7 +101,8 @@ if [ -e "$out" ]; then
       [ -x "$otool_dir/${t%%:*}" ] && export "${t#*:}=$otool_dir/${t%%:*}"
     done
     # shellcheck disable=SC2086
-    if MAVERICKS_DEVIATIONS_ROOT="$REPO_ROOT" sh "$SHIPYARD_SCRIPTS/assert_binary_compatible.sh" $machos >"$E/compat.log" 2>&1; then
+    if MAVERICKS_DEVIATIONS_ROOT="$REPO_ROOT" MAVERICKS_ALLOW_SELECTORS="$allow_sel" \
+         sh "$SHIPYARD_SCRIPTS/assert_binary_compatible.sh" $machos >"$E/compat.log" 2>&1; then
       compat=PASS
     else
       compat=FAIL; blocked "the compat guard refused a Mach-O (compat.log)"
@@ -149,6 +155,7 @@ cat > "$E/findings.json" <<EOF
   "checkout_before": "$before",
   "checkout_after": "$after",
   "compat": "$compat",
+  "compat_allowed_selectors": [$allowed_json],
   "drivers": "$drivers",
   "drivers_reason": "$(j "$drivers_reason")",
   "unreleased_recipes": "$(j "${unreleased:-}")",

@@ -31,9 +31,12 @@
 #   SDK_LIBS       SDK dylibs linked as <SDK>/usr/lib/lib<name>.dylib -- the pinned SDK's own dylib,
 #                  never Xcode's later .tbd reference (libaprutil-1.tbd in the project)
 #   LINK_OPTIONS   OTHER_LDFLAGS that are not libraries
-#   WEAK_CLASSES   SDK classes newer than 10.9 that a source subclasses: the link allows their class and
-#                  metaclass symbols undefined. The 10.9 frameworks do not export them, and the Objective-C
+#   WEAK_CLASSES   SDK classes newer than 10.9 that a source subclasses or names: the link allows their class
+#                  and metaclass symbols undefined. The 10.9 frameworks do not export them, and the Objective-C
 #                  runtime leaves a subclass of a missing class unrealized, so each use must be guarded.
+#   OBJC_PROVIDERS ALL, or Recaulk provider ids: the link takes the 10.9 implementations Recaulk provides
+#                  (share/recaulk/objc-providers.json beside the recipes) for the methods its recipes declare,
+#                  through shipyard's objc-provider-link-args.sh, and leaves a link map <target>.objc-link.map
 #   DEPENDS        targets built first (Xcode target dependencies that are not links)
 #   METADATA       ON | OFF: the Recaulk SDK-metadata overlay for this target's Objective-C
 #   OBJC_WEAK      ON: CLANG_ENABLE_OBJC_WEAK (-fobjc-weak, __weak under manual reference counting)
@@ -60,7 +63,7 @@ if(NOT IS_ABSOLUTE "${ITERM_TARGETS_FILE}" OR NOT EXISTS "${ITERM_TARGETS_FILE}"
 endif()
 include("${ITERM_TARGETS_FILE}")
 set(_ITERM_ROW_ONE "KIND;EXPORT_PREFIX;ARC;PREFIX_HEADER;C_STANDARD;C_EXTENSIONS;OPTIMIZATION;METADATA;UPDATER_ID;OBJC_WEAK;CXX_STANDARD")
-set(_ITERM_ROW_MANY "INCLUDES;LINK;FRAMEWORKS;SDK_LIBS;LINK_OPTIONS;WEAK_CLASSES;DEPENDS;PRODUCT_SOURCES;EXCLUDE_SOURCES;DEFINES")
+set(_ITERM_ROW_MANY "INCLUDES;LINK;FRAMEWORKS;SDK_LIBS;LINK_OPTIONS;WEAK_CLASSES;OBJC_PROVIDERS;DEPENDS;PRODUCT_SOURCES;EXCLUDE_SOURCES;DEFINES")
 
 # spec: BUILD.md "Targets" -- the exporter's TARGETS and PREFIXES, read from the same rows the build applies
 function(iterm_export_lists targets_out prefixes_out)
@@ -92,6 +95,30 @@ function(_iterm_link_system t sdk)
   foreach(c IN LISTS R_WEAK_CLASSES)
     target_link_options(${t} PRIVATE "-Wl,-U,_OBJC_CLASS_\$_${c}" "-Wl,-U,_OBJC_METACLASS_\$_${c}")
   endforeach()
+  if(R_OBJC_PROVIDERS)
+    # spec: BUILD.md "Targets" -- Recaulk's prefix is the one whose recipes the build uses
+    get_filename_component(recaulk "${ITERM_RECAULK_RECIPES}" DIRECTORY)
+    get_filename_component(recaulk "${recaulk}/../.." ABSOLUTE)
+    set(ids "")
+    if(NOT R_OBJC_PROVIDERS STREQUAL "ALL")
+      foreach(id IN LISTS R_OBJC_PROVIDERS)
+        list(APPEND ids --provider "${id}")
+      endforeach()
+    endif()
+    execute_process(COMMAND sh "${MAVERICKS_SHARED_DIR}/scripts/objc-provider-link-args.sh"
+                      --prefix "${recaulk}" --link-map "${CMAKE_BINARY_DIR}/${t}.objc-link.map" ${ids}
+                    OUTPUT_VARIABLE args ERROR_VARIABLE err RESULT_VARIABLE rc)
+    if(NOT rc EQUAL 0)
+      message(FATAL_ERROR "${t}: shipyard could not give the link arguments for Recaulk's providers (${recaulk}): ${err}")
+    endif()
+    # platform: one argument per line, never evaluated. Pairs like -framework NAME are separate lines, and
+    #           CMake de-duplicates link options, so all of them go as one SHELL: group, each one quoted.
+    string(REGEX REPLACE "\n$" "" args "${args}")
+    string(REPLACE "\\" "\\\\" args "${args}")
+    string(REPLACE "\"" "\\\"" args "${args}")
+    string(REPLACE "\n" "\" \"" args "${args}")
+    target_link_options(${t} PRIVATE "SHELL:\"${args}\"")
+  endif()
 endfunction()
 
 # spec: BUILD.md "Build evidence" -- a driver test links the built iTerm2Shared with the app's row and
@@ -112,7 +139,8 @@ function(iterm_add_driver name)
   #           that names one is testing nothing, so it does not build
   target_compile_options(${t} PRIVATE "$<$<COMPILE_LANGUAGE:OBJC>:-Werror=objc-method-access>")
   target_compile_definitions(${t} PRIVATE "$<TARGET_PROPERTY:iTerm2Shared,COMPILE_DEFINITIONS>")
-  target_link_libraries(${t} PRIVATE iTerm2Shared)
+  # spec: BUILD.md "Build evidence" -- the libraries the app row links (3.2.9 splits iTerm2Shared in two)
+  target_link_libraries(${t} PRIVATE ${R_LINK})
   _iterm_link_system(${t} "${CMAKE_OSX_SYSROOT}")
   mavericks_target_sdk_metadata(TARGET ${t} SDK "${CMAKE_OSX_SYSROOT}" RECIPES "${ITERM_RECAULK_RECIPES}"
                                 IDS ${ITERM_METADATA_IDS} OUTPUT_DIR "${CMAKE_BINARY_DIR}/sdk-metadata")

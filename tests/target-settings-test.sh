@@ -141,7 +141,7 @@ fixture 'list(APPEND ITERM_ROW_iTerm2Shared CXX_STANDARD "gnu++11 -O0")' && fail
   || grep -q 'ITERM_TARGETS_FILE' "$T/log" || fail "missing_table_refused: the refusal does not name ITERM_TARGETS_FILE"
 
 # spec: candidates/README.md -- the 3.2.9 table: iTerm2SharedARC (new since 3.0.15), ARC, its pch, sources/proto first
-printf 'include("%s")\nforeach(t IN LISTS ITERM_TARGETS)\n  message("${t}: ${ITERM_ROW_${t}}")\nendforeach()\nmessage("LANGUAGES: ${ITERM_LANGUAGES}")\nmessage("METADATA: ${ITERM_METADATA_IDS}")\n' \
+printf 'include("%s")\nforeach(t IN LISTS ITERM_TARGETS)\n  message("${t}: ${ITERM_ROW_${t}}")\nendforeach()\nmessage("LANGUAGES: ${ITERM_LANGUAGES}")\nmessage("METADATA: ${ITERM_METADATA_IDS}")\nmessage("COLORPICKER: ${ITERM_COLORPICKER_TARGETS}")\nmessage("ALLOW: ${ITERM_COMPAT_ALLOW_SELECTORS}")\n' \
   "$REPO_ROOT/candidates/3.2.9/targets.cmake" > "$T/read-table.cmake"
 "$CMAKE" -P "$T/read-table.cmake" > "$T/table.txt" 2>&1 || fail "candidate_table_has_shared_arc: the 3.2.9 table does not load: $(tail -1 "$T/table.txt")"
 row=$(grep '^iTerm2SharedARC: ' "$T/table.txt" || :)
@@ -151,6 +151,33 @@ case "$row" in *"PREFIX_HEADER;sources/iTerm2.pch;"*) ;; *) fail "candidate_tabl
 case "$row" in *"INCLUDES;sources/proto;"*) ;; *) fail "candidate_table_has_shared_arc: sources/proto is not first" ;; esac
 grep -q '^iTerm2: .*LINK;iTerm2Shared;iTerm2SharedARC' "$T/table.txt" || fail "candidate_table_has_shared_arc: iTerm2 does not link both shared libraries"
 grep -q '^LANGUAGES: C;OBJC;CXX;OBJCXX$' "$T/table.txt" || fail "candidate_table_languages: $(grep LANGUAGES "$T/table.txt")"
+# spec: BUILD.md "Targets" -- the table names the targets that include ColorPicker's headers and link it:
+#       3.2.9's ARC library includes them too
+# spec: INGREDIENTS.md "Deviations" -- 3.2.9 sends to these 10.10 classes only behind a guard (or, for
+#       NSAccessibilityElement and the Open Quickly view, patch 0022), so the app links them weakly
+for c in NSTitlebarAccessoryViewController NSVisualEffectView NSAccessibilityElement WKWebView WKWebViewConfiguration WKWebsiteDataStore WKUserContentController WKProcessPool WKPreferences; do
+  grep -q "^iTerm2: .*WEAK_CLASSES;\([A-Za-z]*;\)*$c\(;\|\$\)" "$T/table.txt" || fail "candidate_weak_classes: iTerm2 does not weak-link $c"
+  grep -q -- "- \*\*A weak reference to a post-10.9 class.\*\*.*$c" "$REPO_ROOT/INGREDIENTS.md" || fail "candidate_weak_classes_declared: INGREDIENTS.md does not name $c"
+done
+# spec: BUILD.md "Targets" -- the app links Recaulk's Objective-C providers (the 10.9 implementations of the
+#       methods its recipes declare); 3.0.15's app links none, so its binary is unchanged
+grep -q '^iTerm2: .*OBJC_PROVIDERS;ALL' "$T/table.txt" || fail "candidate_links_objc_providers: iTerm2 links no providers"
+grep -q 'OBJC_PROVIDERS' "$REPO_ROOT/cmake/targets/3.0.15.cmake" && fail "shipping_links_no_objc_providers: 3.0.15 names providers"
+grep -q 'objc-provider-link-args.sh' "$REPO_ROOT/cmake/ITermTargets.cmake" || fail "objc_providers_through_shipyard: ITermTargets.cmake does not ask shipyard for the link arguments"
+# spec: INGREDIENTS.md "Deviations" -- the compat guard's selector list allows exactly the selectors the
+#       candidate table names, each one declared; 3.0.15 allows none; the build hands them to record-build
+grep -q '^ALLOW: labelColor;secondaryLabelColor$' "$T/table.txt" || fail "candidate_compat_allow_selectors: $(grep '^ALLOW' "$T/table.txt")"
+for sel in labelColor secondaryLabelColor; do
+  grep -q -- "- \*\*A post-10.9 selector the compat guard's list allows.\*\*.*\`$sel\`" "$REPO_ROOT/INGREDIENTS.md" \
+    || fail "candidate_compat_allow_selectors_declared: INGREDIENTS.md does not declare $sel"
+done
+grep -q 'ITERM_COMPAT_ALLOW_SELECTORS' "$REPO_ROOT/cmake/targets/3.0.15.cmake" && fail "shipping_allows_no_selectors: 3.0.15 allows some"
+grep -q 'set(ITERM_COMPAT_ALLOW_SELECTORS "${ITERM_COMPAT_ALLOW_SELECTORS}" CACHE INTERNAL' "$REPO_ROOT/CMakeLists.txt" \
+  || fail "compat_allow_selectors_reach_record_build: CMakeLists.txt does not cache them"
+grep -q '^COLORPICKER: iTerm2Shared;iTerm2SharedARC;iTerm2$' "$T/table.txt" || fail "candidate_table_colorpicker_targets: $(grep COLORPICKER "$T/table.txt")"
+printf 'include("%s")\nmessage("${ITERM_COLORPICKER_TARGETS}")\n' "$REPO_ROOT/cmake/targets/3.0.15.cmake" > "$T/read-ship-cp.cmake"
+[ "$("$CMAKE" -P "$T/read-ship-cp.cmake" 2>&1)" = "iTerm2Shared;iTerm2" ] || fail "shipping_table_colorpicker_targets: 3.0.15 is not iTerm2Shared;iTerm2"
+grep -q 'iterm_link_colorpicker(${ITERM_COLORPICKER_TARGETS})' "$REPO_ROOT/CMakeLists.txt" || fail "colorpicker_targets_from_table: CMakeLists.txt does not link the table's targets"
 printf 'include("%s")\nmessage("LANGUAGES: ${ITERM_LANGUAGES}")\n' "$REPO_ROOT/cmake/targets/3.0.15.cmake" > "$T/read-ship.cmake"
 [ "$("$CMAKE" -P "$T/read-ship.cmake" 2>&1)" = "LANGUAGES: C;OBJC" ] || fail "shipping_table_languages: 3.0.15 is not C;OBJC"
 # spec: BUILD.md "Targets" -- the Recaulk recipes come with the table: each upstream selects its own, and the

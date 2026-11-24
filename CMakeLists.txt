@@ -63,7 +63,13 @@ iterm_add_targets(
   PRODUCT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/product"
   # spec: BUILD.md "Targets" -- the patches the inputs applied: a candidate's own, never the shipping ones
   PATCH_DIR "${ITERM_PATCHES_DIR}")
-iterm_link_colorpicker(iTerm2Shared iTerm2)
+# spec: BUILD.md "Build evidence" -- record-build.sh hands the table's allowed selectors to the compat guard
+set(ITERM_COMPAT_ALLOW_SELECTORS "${ITERM_COMPAT_ALLOW_SELECTORS}" CACHE INTERNAL "post-10.9 selectors the compat guard's list allows")
+# spec: BUILD.md "Targets" -- the table names the targets that include ColorPicker's headers
+if(NOT ITERM_COLORPICKER_TARGETS)
+  message(FATAL_ERROR "${ITERM_TARGETS_FILE} sets no ITERM_COLORPICKER_TARGETS")
+endif()
+iterm_link_colorpicker(${ITERM_COLORPICKER_TARGETS})
 
 # spec: BUILD.md "Build evidence" -- driver tests check behavior against the built sources; record-build.sh runs
 #       them on native builds

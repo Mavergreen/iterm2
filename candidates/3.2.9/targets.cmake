@@ -8,6 +8,9 @@
 #   Task 5); NMSSH, Sparkle and ColorPicker are linked or dropped as in 3.0.15 (BUILD.md "Dependency
 #   dispositions").
 set(ITERM_LANGUAGES C OBJC CXX OBJCXX)
+# The targets that include ColorPicker's headers and link it (cmake/ITermColorPicker.cmake): 3.2.9's ARC
+# library includes them too.
+set(ITERM_COLORPICKER_TARGETS iTerm2Shared iTerm2SharedARC iTerm2)
 # The Recaulk SDK-metadata recipes (cmake/ITermMetadata.cmake): 3.0.15's, with the newer versions Recaulk
 # made for 3.2.9 in their place, and the new ones (Recaulk 20261123.3), with Recaulk 20261124.2's combined
 # AppKit recipes (each over the one it was; they declare getters as properties, the NS_OPTIONS/NS_ENUM types
@@ -22,6 +25,10 @@ set(ITERM_LANGUAGES C OBJC CXX OBJCXX)
 # Recaulk 20261124.5's appkit-color-v3, appkit-graphicscontext-v2 and foundation-timer-v2 declare, and its
 # librecaulk-objc.a provides on 10.9, the +labelColor, +linkColor, +graphicsContextWithCGContext:flipped: and
 # NSTimer block methods 3.2.9 sends unguarded.
+# spec: INGREDIENTS.md "Deviations" -- post-10.9 selectors the compat guard's list allows: Recaulk provides
+# +labelColor on 10.9 (OBJC_PROVIDERS below), and +secondaryLabelColor is sent only under
+# @available(macOS 10.14, *). The strict guard, which would see both, cannot yet measure the app.
+set(ITERM_COMPAT_ALLOW_SELECTORS labelColor secondaryLabelColor)
 set(ITERM_METADATA_IDS
   foundation-array-v3
   foundation-dictionary-v2
@@ -76,6 +83,12 @@ set(ITERM_ROW_iTerm2
   LINK iTerm2Shared iTerm2SharedARC
   FRAMEWORKS IOKit OpenDirectory Security ScriptingBridge AppKit Carbon Quartz
   SDK_LIBS aprutil-1 icucore ncurses  LINK_OPTIONS -ObjC  DEPENDS image_decoder  METADATA ON  OBJC_WEAK ON
+  # spec: INGREDIENTS.md "Deviations" -- 10.10 classes 3.2.9 subclasses or names, each use guarded
+  WEAK_CLASSES NSTitlebarAccessoryViewController NSVisualEffectView NSAccessibilityElement
+    WKWebView WKWebViewConfiguration WKWebsiteDataStore WKUserContentController WKProcessPool WKPreferences
+  # Recaulk's 10.9 implementations of the methods its recipes declare (NSTimer's block methods,
+  # +labelColor, +linkColor, +graphicsContextWithCGContext:flipped:, -titlebarAppearsTransparent, ...)
+  OBJC_PROVIDERS ALL
   DEFINES ITERM_NO_METAL ITERM_NO_TOUCH_BAR ITERM_NO_LOCAL_AUTHENTICATION
   PRODUCT_SOURCES SUUpdater.m iTermFamilyVersion.m)
 set(ITERM_ROW_iTerm2Shared

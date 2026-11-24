@@ -2,6 +2,8 @@
 # row per target, copied from that target's Deployment configuration in the pinned iTerm2.xcodeproj.
 # spec: BUILD.md "Targets" -- the row keys are documented in cmake/ITermTargets.cmake
 set(ITERM_LANGUAGES C OBJC)
+# The targets that include ColorPicker's headers and link it (cmake/ITermColorPicker.cmake).
+set(ITERM_COLORPICKER_TARGETS iTerm2Shared iTerm2)
 # The Recaulk SDK-metadata recipes (cmake/ITermMetadata.cmake).
 set(ITERM_METADATA_IDS
   foundation-array-generics-v2
