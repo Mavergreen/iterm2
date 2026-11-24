@@ -56,9 +56,9 @@ printf 'int cpk(void) { return 1; }\n' > "$T/cpk.c"
 
 assemble() { # OUT -- assemble a bundle from the inputs above
   sh "$REPO_ROOT/build/assemble-bundle.sh" "$1" "$T/src" "$T/compiled" "$T/iTerm2" "$T/image_decoder" \
-    "$T/fw/ColorPicker.framework" 3.0.15-mavericks.1 "$T/restart-for-update" >"$T/log" 2>&1
+    "$T/fw/ColorPicker.framework" 3.0.15-mavericks.1 "$T/restart-for-update" "$R" >"$T/log" 2>&1
 }
-check() { sh "$REPO_ROOT/build/check-bundle.sh" "$1" "$T/src" >"$T/log" 2>&1; }
+check() { sh "$REPO_ROOT/build/check-bundle.sh" "$1" "$T/src" "${2:-$R}" >"$T/log" 2>&1; }
 logged() { tr '\n' ' ' < "$T/log" | tr -s ' ' | grep -q -- "$1"; }
 
 if assemble "$T/good/iTerm2.app"; then
@@ -139,11 +139,20 @@ grep -q '"unproven"' "$R/source-contract.json" || fail "source-contract.json doe
 cp -R "$T/src" "$T/src2"
 mkdir -p "$T/src2/Media.xcassets/Extra.imageset"; echo '{}' > "$T/src2/Media.xcassets/Extra.imageset/Contents.json"
 if sh "$REPO_ROOT/build/assemble-bundle.sh" "$T/catalog/iTerm2.app" "$T/src2" "$T/compiled" "$T/iTerm2" \
-     "$T/image_decoder" "$T/fw/ColorPicker.framework" 3.0.15-mavericks.1 "$T/restart-for-update" >"$T/log" 2>&1; then
+     "$T/image_decoder" "$T/fw/ColorPicker.framework" 3.0.15-mavericks.1 "$T/restart-for-update" "$R" >"$T/log" 2>&1; then
   fail "an asset catalog with Extra.imageset was accepted"
 fi
 logged 'Extra.imageset' || fail "the catalog refusal does not name Extra.imageset"
 [ ! -e "$T/catalog/iTerm2.app" ] || fail "a refused assembly left a bundle behind"
+
+# spec: BUILD.md "Resources and the bundle" -- the bundle is judged by the manifests the inputs name, so a
+#       candidate's bundle is judged by its own: a member only another manifest lists is missing
+if [ -d "$T/good/iTerm2.app" ]; then
+  mkdir -p "$T/otherres"; cp "$R/app-resources.tsv" "$T/otherres/"; cp "$R/compiled.tsv" "$T/otherres/"
+  printf 'Elsewhere.nib\tElsewhere.nib\tfile\t1\t%064d\n' 0 >> "$T/otherres/compiled.tsv"
+  check "$T/good/iTerm2.app" "$T/otherres" && fail "check_reads_given_manifests: a bundle without Elsewhere.nib passed"
+  logged 'Elsewhere.nib' || fail "check_reads_given_manifests: the refusal does not name Elsewhere.nib"
+fi
 
 [ "$fails" -eq 0 ] || { echo "bundle-inputs-test: $fails failure(s)" >&2; exit 1; }
 echo "bundle-inputs-test: OK"
