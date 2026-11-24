@@ -22,7 +22,7 @@ set(ITERM_COLORPICKER_TARGETS iTerm2Shared iTerm2SharedARC iTerm2)
 # viewDidLayout are never sent there; appkit-accessibility-v4's NSAccessibilityElement class is nil there;
 # appkit-color-v3's +separatorColor and +unemphasizedSelectedTextColor are 10.14; 10.9 has no accessibility*
 # methods, so calling super's or setting one on a plain view or cell needs respondsToSelector: first.
-# Recaulk 20261124.5's appkit-color-v3, appkit-graphicscontext-v2 and foundation-timer-v2 declare, and its
+# Recaulk 20261124.5's (and later) appkit-color-v3, appkit-graphicscontext-v2 and foundation-timer-v2 declare, and its
 # librecaulk-objc.a provides on 10.9, the +labelColor, +linkColor, +graphicsContextWithCGContext:flipped: and
 # NSTimer block methods 3.2.9 sends unguarded.
 # spec: INGREDIENTS.md "Deviations" -- post-10.9 selectors the compat guard's list allows: Recaulk provides
