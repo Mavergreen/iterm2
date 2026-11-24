@@ -1,12 +1,13 @@
 #!/bin/sh
 # platform: macOS-only -- makes the icon with iconutil and edits Info.plist with plutil (both on 10.9).
-#   usage: assemble-bundle.sh OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER
+#   usage: assemble-bundle.sh OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER RESOURCES_DIR
 #          Assembles iTerm2.app at OUT_APP (which must not exist) from explicit inputs only:
 #            - APP_EXE as Contents/MacOS/iTerm2, RESTART_HELPER as Contents/MacOS/restart-for-update (the
 #              family updater's post-update helper), and IMAGE_DECODER as Contents/Resources/image_decoder
 #              (0755), beside upstream's OtherResources/image_decoder.sb;
-#            - each resources/compiled.tsv destination from COMPILED_DIR (B3's verified extraction of the
-#              release's nibs and model), and each resources/app-resources.tsv file from SOURCE_DIR;
+#            - each RESOURCES_DIR/compiled.tsv destination from COMPILED_DIR (B3's verified extraction of
+#              the release's nibs and model), and each RESOURCES_DIR/app-resources.tsv file from SOURCE_DIR
+#              (RESOURCES_DIR is the inputs' ITERM_RESOURCES_DIR: resources/, or a candidate's own);
 #            - Contents/Resources/iTerm2.icns, made by iconutil from Media.xcassets/AppIcon.appiconset;
 #              a catalog holding anything else is refused, never dropped (no actool here);
 #            - COLORPICKER_FRAMEWORK (the rebuilt one) as Contents/Frameworks/ColorPicker.framework;
@@ -16,8 +17,8 @@
 # spec: BUILD.md "Resources and the bundle".
 set -eu
 REPO_ROOT=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
-[ "$#" -eq 8 ] || { echo 'usage: assemble-bundle.sh OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER' >&2; exit 2; }
-OUT=$1; SRC=$2; COMPILED=$3; EXE=$4; DECODER=$5; FW=$6; VERSION=$7; HELPER=$8
+[ "$#" -eq 9 ] || { echo 'usage: assemble-bundle.sh OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER RESOURCES_DIR' >&2; exit 2; }
+OUT=$1; SRC=$2; COMPILED=$3; EXE=$4; DECODER=$5; FW=$6; VERSION=$7; HELPER=$8; RES=$9
 die() { echo "assemble-bundle: $*" >&2; exit 1; }
 [ ! -e "$OUT" ] && [ ! -L "$OUT" ] || die "$OUT already exists"
 printf '%s\n' "$VERSION" | grep -Eqx '[0-9]+(\.[0-9]+)*-mavericks\.[1-9][0-9]*' || die "VERSION '$VERSION' is not <upstream>-mavericks.N"
@@ -35,11 +36,11 @@ cp "$EXE" "$A/MacOS/iTerm2" && chmod 755 "$A/MacOS/iTerm2"
 cp "$HELPER" "$A/MacOS/restart-for-update" && chmod 755 "$A/MacOS/restart-for-update"
 cp "$DECODER" "$A/Resources/image_decoder" && chmod 755 "$A/Resources/image_decoder"
 cp "$SRC/OtherResources/image_decoder.sb" "$A/Resources/image_decoder.sb"
-tail -n +2 "$REPO_ROOT/resources/compiled.tsv" | while IFS="$TAB" read -r member dest kind bytes sha; do
+tail -n +2 "$RES/compiled.tsv" | while IFS="$TAB" read -r member dest kind bytes sha; do
   mkdir -p "$(dirname "$A/Resources/$dest")"
   cp "$COMPILED/$dest" "$A/Resources/$dest" || exit 1
 done || die "a compiled resource is missing from $COMPILED"
-tail -n +2 "$REPO_ROOT/resources/app-resources.tsv" | while IFS="$TAB" read -r s d; do
+tail -n +2 "$RES/app-resources.tsv" | while IFS="$TAB" read -r s d; do
   cp "$SRC/$s" "$A/Resources/$d" || exit 1
 done || die "a listed source resource is missing from $SRC"
 sh "$REPO_ROOT/build/make-icns.sh" "$SRC" "$A/Resources/iTerm2.icns" || die "no iTerm2.icns"
@@ -63,6 +64,6 @@ plutil -replace CFBundleGetInfoString -string "Mavericks iTerm2 $VERSION" "$plis
 plutil -replace LSMinimumSystemVersion -string 10.9 "$plist"
 printf 'APPLITRM' > "$A/PkgInfo"
 
-sh "$REPO_ROOT/build/check-bundle.sh" "$tmp/iTerm2.app" "$SRC" >&2 || die "the assembled bundle failed check-bundle.sh"
+sh "$REPO_ROOT/build/check-bundle.sh" "$tmp/iTerm2.app" "$SRC" "$RES" >&2 || die "the assembled bundle failed check-bundle.sh"
 mv "$tmp/iTerm2.app" "$OUT"
 echo "$OUT"

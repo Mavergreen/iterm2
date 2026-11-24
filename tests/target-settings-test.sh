@@ -191,6 +191,7 @@ gate() { # COMPILER [EXTRA-ARGS...] -- configure the real CMakeLists with fixtur
   printf 'set(ITERM_UPSTREAM_VERSION 3.0.15)\nset(ITERM_SOURCE_DIR [[%s]])\nset(ITERM_RESOURCES_ZIP [[%s]])\nset(ITERM_RESOURCES_SHA256 %s)\nset(ITERM_CLANG22_VERSION %s)\nset(ITERM_RECAULK_RECIPES [[%s]])\nset(ITERM_CLANG22_COMPILER [[%s]])\nset(ITERM_DEPENDENCY_MANIFEST [[%s]])\nset(ITERM_MODE mavericks)\nset(ITERM_TARGETS_FILE [[%s]])\n%s\n' \
     "$S" "$T/g/resources.zip" "${GATE_SHA:-90e6f2bd3eb2d245f4ab2c9f856c627c8a1536bac024fb3989db417bc3147565}" \
     "${GATE_PIN:-22.1.8-mavericks.12}" "$T/g/recipes.json" "$c" "$T/g/deps.tsv" "$REPO_ROOT/cmake/targets/3.0.15.cmake" "${GATE_PATCHES-set(ITERM_PATCHES_DIR [[$T/patches]])}" > "$T/g/inputs.cmake"
+  printf '%s\n' "${GATE_RESOURCES-set(ITERM_RESOURCES_DIR [[$REPO_ROOT/resources]])}" >> "$T/g/inputs.cmake"
   # platform: CMake defaults to the host's arch, arm64 on Apple Silicon, which the 10.9 SDK lacks, and its
   #           compiler check would fail before the gate under test; name x86_64
   "$CMAKE" -S "$REPO_ROOT" -B "$T/g/b" -DCMAKE_OSX_ARCHITECTURES=x86_64 "$@" >"$T/log" 2>&1
@@ -203,6 +204,9 @@ logged "this build compiles only with the" || fail "a cache compiler override wa
 # spec: BUILD.md "Targets" -- deleted sources are judged by the patches the inputs applied, so the inputs name them
 (GATE_PATCHES='' gate "${CLANG22:-/usr/bin/clang}" -DITERM_INPUTS_FILE="$T/g/inputs.cmake") && fail "inputs_without_patches_dir_refused: accepted"
 logged "ITERM_PATCHES_DIR" || fail "inputs_without_patches_dir_refused: not refused by name"
+# spec: BUILD.md "Resources and the bundle" -- the bundle's manifests come with the inputs, never by default
+(GATE_RESOURCES='' gate "${CLANG22:-/usr/bin/clang}" -DITERM_INPUTS_FILE="$T/g/inputs.cmake") && fail "inputs_without_resources_dir_refused: accepted"
+logged "ITERM_RESOURCES_DIR" || fail "inputs_without_resources_dir_refused: not refused by name"
 gate "${CLANG22:-/nonexistent}" && fail "a configure without ITERM_INPUTS_FILE was accepted"
 logged "ITERM_INPUTS_FILE is not set" || fail "a missing ITERM_INPUTS_FILE was not refused"
 if [ -n "${CLANG22:-}" ]; then

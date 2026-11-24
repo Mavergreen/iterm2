@@ -1,9 +1,9 @@
 #!/bin/sh
 # platform: macOS-only -- reads Info.plist with plutil and load commands with otool.
-#   usage: check-bundle.sh APP SOURCE_DIR
+#   usage: check-bundle.sh APP SOURCE_DIR RESOURCES_DIR
 #          Refuses (exit 1, naming each problem) an assembled iTerm2 bundle that is not exactly what the
-#          explicit inputs make: every resources/compiled.tsv member at its size and SHA-256 (29 nibs and
-#          the compiled model); every resources/app-resources.tsv file byte-identical to the prepared
+#          explicit inputs make: every RESOURCES_DIR/compiled.tsv member at its size and SHA-256 (the
+#          nibs and the compiled model); every RESOURCES_DIR/app-resources.tsv file byte-identical to the prepared
 #          source SOURCE_DIR; image_decoder in Resources, mode 0755, with image_decoder.sb; iTerm2.icns;
 #          Info.plist with the Mavergreen identity, the 10.9 floor, a -mavericks.N version and its
 #          dotted comparison key, upstream's nib/class/scripting fields, and no SU* key; PkgInfo; no
@@ -15,8 +15,8 @@
 # spec: BUILD.md "Resources and the bundle".
 set -eu
 REPO_ROOT=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
-[ "$#" -eq 2 ] || { echo 'usage: check-bundle.sh APP SOURCE_DIR' >&2; exit 2; }
-APP=$1; SRC=$2; C="$APP/Contents"
+[ "$#" -eq 3 ] || { echo 'usage: check-bundle.sh APP SOURCE_DIR RESOURCES_DIR' >&2; exit 2; }
+APP=$1; SRC=$2; RES=$3; C="$APP/Contents"
 problems=0
 bad() { echo "check-bundle: $*" >&2; problems=$((problems + 1)); }
 TAB=$(printf '\t')
@@ -46,14 +46,14 @@ if [ -f "$cp_bin" ] && cmp -s "$cp_bin" "$SRC/ColorPicker/ColorPicker.framework/
   bad "ColorPicker is the prebuilt framework from the source archive, not the rebuilt one"
 fi
 
-tail -n +2 "$REPO_ROOT/resources/compiled.tsv" | while IFS="$TAB" read -r member dest kind bytes sha; do
+tail -n +2 "$RES/compiled.tsv" | while IFS="$TAB" read -r member dest kind bytes sha; do
   f="$C/Resources/$dest"
   if [ ! -f "$f" ]; then echo "missing compiled resource $dest"
   elif [ "$(wc -c < "$f" | tr -d ' ')" != "$bytes" ] || [ "$(shasum -a 256 "$f" | cut -d' ' -f1)" != "$sha" ]; then
     echo "compiled resource $dest is not the measured $bytes bytes / $sha"
   fi
 done > "$APP.check.$$" || :
-tail -n +2 "$REPO_ROOT/resources/app-resources.tsv" | while IFS="$TAB" read -r s d; do
+tail -n +2 "$RES/app-resources.tsv" | while IFS="$TAB" read -r s d; do
   cmp -s "$SRC/$s" "$C/Resources/$d" || echo "resource $d is missing or is not $s"
 done >> "$APP.check.$$" || :
 while IFS= read -r line; do bad "$line"; done < "$APP.check.$$"

@@ -53,6 +53,42 @@ for c in "$REPO_ROOT"/candidates/*/; do
       got=$(printf '%s\n' "$cblk" | sed -n 's/^UPDATER_ID=//p')
       [ "$want" = "$got" ] || fail "census_updater_id_matches_table: $name $row is '$got' in census-settings, '$want' in targets.cmake"
     done
+    # spec: BUILD.md "Resources and the bundle" -- a candidate that builds brings its own resources manifests:
+    #       the release's compiled nibs and model, each paired with its source in the contract, and the
+    #       source resources, none of them a XIB, the asset catalog or Sparkle's key
+    r=$c/resources
+    if [ -f "$r/compiled.tsv" ] && [ -f "$r/app-resources.tsv" ] && [ -f "$r/source-contract.json" ]; then
+      [ "$(head -1 "$r/compiled.tsv")" = "$(printf 'member\tdestination\tkind\tbytes\tsha256')" ] \
+        || fail "candidate_resources_well_formed: $name compiled.tsv header"
+      tail -n +2 "$r/compiled.tsv" | awk -F'\t' '$1 != $2 || $3 != "file" || $4 !~ /^[0-9]+$/ || $5 !~ /^[0-9a-f]{64}$/' | grep -q . \
+        && fail "candidate_resources_well_formed: $name has a compiled.tsv row that is not member=destination, file, bytes, SHA-256"
+      for m in Model.momd/Model.mom Model.momd/VersionInfo.plist; do
+        cut -f1 "$r/compiled.tsv" | grep -qx "$m" || fail "candidate_resources_well_formed: $name compiled.tsv has no $m"
+      done
+      pairs=$(grep -o '"nib": "[^"]*", "nib_sha256": "[0-9a-f]*"' "$r/source-contract.json" \
+        | sed 's/"nib": "\([^"]*\)", "nib_sha256": "\([0-9a-f]*\)"/\1 \2/')
+      [ "$(printf '%s\n' "$pairs" | grep -c .)" = "$(cut -f1 "$r/compiled.tsv" | grep -c '\.nib$')" ] \
+        || fail "candidate_contract_pairs_every_nib: $name pairs $(printf '%s\n' "$pairs" | grep -c .) nibs, compiled.tsv lists $(cut -f1 "$r/compiled.tsv" | grep -c '\.nib$')"
+      stale=$(printf '%s\n' "$pairs" | while read -r nib nsha; do
+        [ "$(awk -F'\t' -v n="$nib" '$1 == n { print $5 }' "$r/compiled.tsv")" = "$nsha" ] || printf '%s ' "$nib"
+      done)
+      [ -z "$stale" ] || fail "candidate_contract_pairs_every_nib: $name contract disagrees with compiled.tsv on $stale"
+      grep -q "\"digest\": \"$(val "$c/components/iterm2/version" DIGEST)\"" "$r/source-contract.json" \
+        || fail "candidate_contract_names_pins: $name contract does not name its source digest"
+      grep -q "\"sha256\": \"$(val "$c/components/iterm2-resources/version" SHA256)\"" "$r/source-contract.json" \
+        || fail "candidate_contract_names_pins: $name contract does not name its release ZIP"
+      grep -q '"unproven"' "$r/source-contract.json" || fail "candidate_contract_names_pins: $name states nothing unproven"
+      [ "$(head -1 "$r/app-resources.tsv")" = "$(printf 'source\tdestination')" ] \
+        || fail "candidate_resources_well_formed: $name app-resources.tsv header"
+      tail -n +2 "$r/app-resources.tsv" | awk -F'\t' '{ n = split($1, a, "/"); if (a[n] != $2) print }' | grep -q . \
+        && fail "candidate_resources_well_formed: $name has an app resource not copied under its own name"
+      [ -z "$(tail -n +2 "$r/app-resources.tsv" | cut -f2 | sort | uniq -d)" ] \
+        || fail "candidate_resources_well_formed: $name copies two resources to one destination"
+      tail -n +2 "$r/app-resources.tsv" | cut -f1 | grep -E '\.xib$|\.xcassets|dsa_pub\.pem|[Gg]rowl|[Ss]parkle|^/|\.\.' \
+        && fail "candidate_resources_well_formed: $name app-resources.tsv lists a compiled, catalog, Sparkle or escaping source"
+    else
+      fail "candidate_has_resources: $name has a targets table but no resources/compiled.tsv, app-resources.tsv and source-contract.json"
+    fi
     for drv in $(sed -n 's/^set(ITERM_TABLE_DRIVERS \(.*\))$/\1/p' "$t"); do
       [ -f "$REPO_ROOT/tests/drivers/$drv-driver.m" ] || fail "table_driver_has_source: $name names driver $drv"
     done

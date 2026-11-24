@@ -45,6 +45,10 @@ for m in MavericksSDKMetadata MavericksXcodeInputs MavericksResourceInputs Maver
   : > "$T/shipyard/$m.cmake"
 done
 
+res_manifests() { # dir -- the two resources manifests, headers only
+  mkdir -p "$1"; printf 'member\tdestination\tkind\tbytes\tsha256\n' > "$1/compiled.tsv"
+  printf 'source\tdestination\n' > "$1/app-resources.tsv"
+}
 fresh_repo() { # a copy of this checkout's build inputs, with fixture pins
   rm -rf "$T/repo" "$T/out"
   mkdir -p "$T/repo/components/iterm2" "$T/repo/components/iterm2-resources" \
@@ -52,6 +56,7 @@ fresh_repo() { # a copy of this checkout's build inputs, with fixture pins
   cp -R "$REPO_ROOT/build" "$T/repo/build"
   mkdir -p "$T/repo/cmake"; cp -R "$REPO_ROOT/cmake/targets" "$T/repo/cmake/targets"
   cp "$REPO_ROOT/components/dependencies.tsv" "$T/repo/components/dependencies.tsv"
+  res_manifests "$T/repo/resources"
   printf 'REPO=https://github.com/gnachman/iTerm2\nREF=v3.0.15\nDIGEST=%s\nSHA256=%s\n' "$DIGEST" "$SRC_SHA" \
     > "$T/repo/components/iterm2/version"
   printf 'URL=file://%s\nSHA256=%s\nVERSION=3.0.15\n' "$T/resources.zip" "$RES_SHA" \
@@ -101,6 +106,8 @@ if [ -f "$T/out/inputs.cmake" ]; then
   esac
   [ "$(cmake_var ITERM_DEPENDENCY_MANIFEST)" = "$T/repo/components/dependencies.tsv" ] || fail "ok: ITERM_DEPENDENCY_MANIFEST"
   [ "$(cmake_var ITERM_UPSTREAM_VERSION)" = 3.0.15 ] || fail "ok: ITERM_UPSTREAM_VERSION"
+  [ "$(cmake_var ITERM_RESOURCES_DIR)" = "$T/repo/resources" ] || fail "resources_dir_shipping: ITERM_RESOURCES_DIR"
+  grep -q "\"resources_dir\": \"$T/repo/resources\"" "$T/out/inputs.json" || fail "resources_dir_shipping: inputs.json"
   [ "$(cmake_var ITERM_RESOURCES_SHA256)" = "$RES_SHA" ] || fail "ok: ITERM_RESOURCES_SHA256"
   [ "$(cmake_var ITERM_CLANG22_VERSION)" = 22.1.8-mavericks.12 ] || fail "ok: ITERM_CLANG22_VERSION is not the pin"
   printf 'file(READ "%s" j)\nstring(JSON v GET "${j}" source dir)\nmessage("${v}")\n' "$T/out/inputs.json" > "$T/json.cmake"
@@ -166,6 +173,7 @@ cand_pins() { # dir
   printf 'URL=file://%s\nSHA256=%s\nVERSION=3.1.7\n' "$T/resources.zip" "$RES_SHA" > "$1/components/iterm2-resources/version"
   echo 3.1.7 > "$1/UPSTREAM_VERSION"
   echo '# fixture table' > "$1/targets.cmake"
+  res_manifests "$1/resources"
 }
 cand() { # pins-dir patches-dir
   ITERM_PINS_DIR="$1" ITERM_PATCHES_DIR="$2" SHIPYARD_SCRIPTS="$T/shipyard/scripts" MAVERGREEN_ROOT="$T/root" \
@@ -182,6 +190,11 @@ grep -q "\"pins_dir\": \"$T/pins\"" "$T/out/inputs.json" 2>/dev/null || fail "pi
 [ "$(cat "$T/out/source/image_decoder/image_decoder.m" 2>/dev/null)" = candidate ] \
   || fail "patches_dir_empty_applies_nothing: the candidate source was patched"
 grep -q '"patches": \[\]' "$T/out/inputs.json" 2>/dev/null || fail "patches_dir_empty_applies_nothing: inputs.json lists patches"
+[ "$(cmake_var ITERM_RESOURCES_DIR 2>/dev/null)" = "$T/pins/resources" ] || fail "resources_dir_candidate: ITERM_RESOURCES_DIR is not the candidate's"
+# spec: BUILD.md "Resources and the bundle" -- a candidate brings its own resources manifests; none is borrowed
+fresh_repo; cand_pins "$T/pins"; rm "$T/pins/resources/compiled.tsv"
+if cand "$T/pins" "$T/nopatches"; then fail "candidate_without_resources_refused: accepted"; fi
+grep -q 'no resources manifests' "$T/log" || fail "candidate_without_resources_refused: $(tail -1 "$T/log")"
 fresh_repo; cand_pins "$T/pins"
 if cand pins "$T/nopatches"; then fail "pins_dir_relative_refused: accepted"; fi
 grep -q 'ITERM_PINS_DIR must be absolute' "$T/log" || fail "pins_dir_relative_refused: $(tail -1 "$T/log")"

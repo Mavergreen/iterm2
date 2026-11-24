@@ -104,6 +104,7 @@ target_compile_options(restart-for-update PRIVATE -Os)
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ITermResources.cmake")
 iterm_add_bundle(
   SOURCE_DIR "${ITERM_SOURCE_DIR}"
+  RESOURCES_DIR "${ITERM_RESOURCES_DIR}"
   ZIP "${ITERM_RESOURCES_ZIP}"
   ZIP_SHA256 "${ITERM_RESOURCES_SHA256}"
   UPSTREAM_VERSION "${ITERM_UPSTREAM_VERSION}"

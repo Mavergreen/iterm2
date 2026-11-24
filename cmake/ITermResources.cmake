@@ -1,9 +1,9 @@
 # ITermResources.cmake -- extracts the release's compiled resources and assembles iTerm2.app.
 #
-# iterm_add_bundle(SOURCE_DIR <abs> ZIP <abs> ZIP_SHA256 <hex> UPSTREAM_VERSION <v> VERSION <v>-mavericks.N
+# iterm_add_bundle(SOURCE_DIR <abs> RESOURCES_DIR <abs> ZIP <abs> ZIP_SHA256 <hex> UPSTREAM_VERSION <v> VERSION <v>-mavericks.N
 #                  HOST_COMPILER <abs clang22> OUTPUT_DIR <abs>)
-#   At configure time, shipyard's mavericks_extract_resource_members stages exactly resources/compiled.tsv's
-#   members of the pinned release ZIP (the 29 nibs and the compiled Core Data model), checking the
+#   At configure time, shipyard's mavericks_extract_resource_members stages exactly RESOURCES_DIR/compiled.tsv's
+#   members of the pinned release ZIP (the nibs and the compiled Core Data model), checking the
 #   archive's SHA-256, each member's size and SHA-256, and that the release's Info.plist says
 #   UPSTREAM_VERSION. The target iTerm2-app (ALL) then rebuilds <build>/iTerm2.app from scratch with
 #   build/assemble-bundle.sh, from iTerm2, image_decoder, the rebuilt ColorPicker and the listed
@@ -14,7 +14,7 @@
 include(MavericksResourceInputs)
 
 function(iterm_add_bundle)
-  cmake_parse_arguments(A "" "SOURCE_DIR;ZIP;ZIP_SHA256;UPSTREAM_VERSION;VERSION;HOST_COMPILER;OUTPUT_DIR" "" ${ARGN})
+  cmake_parse_arguments(A "" "SOURCE_DIR;RESOURCES_DIR;ZIP;ZIP_SHA256;UPSTREAM_VERSION;VERSION;HOST_COMPILER;OUTPUT_DIR" "" ${ARGN})
   if(A_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "iterm_add_bundle: unexpected arguments: ${A_UNPARSED_ARGUMENTS}")
   endif()
@@ -22,7 +22,7 @@ function(iterm_add_bundle)
   mavericks_extract_resource_members(compiled
     ARCHIVE "${A_ZIP}"
     SHA256 "${A_ZIP_SHA256}"
-    MANIFEST "${repo}/resources/compiled.tsv"
+    MANIFEST "${A_RESOURCES_DIR}/compiled.tsv"
     MEMBER_PREFIX "iTerm.app/Contents/Resources/"
     VERSION_MEMBER "iTerm.app/Contents/Info.plist"
     EXPECT_VERSION "${A_UPSTREAM_VERSION}"
@@ -33,7 +33,7 @@ function(iterm_add_bundle)
     COMMAND "${CMAKE_COMMAND}" -E rm -rf "${app}"
     COMMAND sh "${repo}/build/assemble-bundle.sh" "${app}" "${A_SOURCE_DIR}" "${compiled}"
             "$<TARGET_FILE:iTerm2>" "$<TARGET_FILE:image_decoder>" "$<TARGET_BUNDLE_DIR:ColorPicker>" "${A_VERSION}"
-            "$<TARGET_FILE:restart-for-update>"
+            "$<TARGET_FILE:restart-for-update>" "${A_RESOURCES_DIR}"
     DEPENDS iTerm2 image_decoder ColorPicker restart-for-update
     COMMENT "Assembling and checking iTerm2.app"
     VERBATIM)
