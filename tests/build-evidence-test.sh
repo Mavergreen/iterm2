@@ -66,6 +66,26 @@ grep -q '"host":' "$T/ok-evidence/findings.json" && grep -q '"mode":' "$T/ok-evi
 grep -q '"shipyard": {"version": "[0-9][0-9.]*", "modules": "/' "$T/ok-evidence/findings.json" \
   || fail "ok: findings.json does not record shipyard's version and modules"
 
+# spec: BUILD.md "Build evidence" -- the compat guard's selector list refuses a post-10.9 send, unless the
+#       targets table allows it (ITERM_COMPAT_ALLOW_SELECTORS, each a declared deviation); findings.json says
+#       which selectors were allowed
+printf '__attribute__((used, section("__TEXT,__objc_methname,cstring_literals"))) static const char s[] = "labelColor";\nint main(void) { return 0; }\n' > "$T/sends.c"
+sends_body="add_executable(iTerm2 \"$T/sends.c\")
+add_custom_target(iTerm2-app ALL
+  COMMAND \"\${CMAKE_COMMAND}\" -E make_directory \"\${CMAKE_BINARY_DIR}/iTerm2.app/Contents/MacOS\"
+  COMMAND \"\${CMAKE_COMMAND}\" -E copy \"\$<TARGET_FILE:iTerm2>\" \"\${CMAKE_BINARY_DIR}/iTerm2.app/Contents/MacOS/iTerm2\"
+  DEPENDS iTerm2)"
+project sends "$sends_body"
+record sends
+[ "$(field sends compat)" = FAIL ] || fail "sends_refused: compat is $(field sends compat) for a labelColor send"
+project allowed "set(ITERM_COMPAT_ALLOW_SELECTORS labelColor secondaryLabelColor CACHE INTERNAL \"\")
+$sends_body"
+record allowed
+[ "$(field allowed compat)" = PASS ] || { cat "$T/allowed-evidence/compat.log" >&2; fail "allowed_selectors_pass: compat is $(field allowed compat)"; }
+grep -q '"compat_allowed_selectors": \["labelColor", "secondaryLabelColor"\]' "$T/allowed-evidence/findings.json" \
+  || fail "allowed_selectors_recorded: findings.json does not list them"
+grep -q '"compat_allowed_selectors": \[\]' "$T/ok-evidence/findings.json" || fail "allowed_selectors_recorded: ok does not record none"
+
 # platform: another host takes committed state as an archive extract, not a git work tree; its state is
 #           measured from its files' contents, so a clean build PASSes and one that writes into it does not
 mkdir -p "$T/archive"; cp -R "$REPO_ROOT/build" "$T/archive/build"

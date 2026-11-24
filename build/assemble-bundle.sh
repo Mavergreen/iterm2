@@ -53,7 +53,9 @@ find "$A/Resources" -type f ! -name image_decoder -exec chmod 644 {} +
 
 plist="$A/Info.plist"
 plutil -convert xml1 -o "$plist" "$SRC/plists/iTerm2.plist"
-for k in SUFeedURLForFinal SUFeedURLForTesting SUPublicDSAKeyFile; do plutil -remove "$k" "$plist" 2>/dev/null || :; done
+# spec: BUILD.md "Resources and the bundle" -- no SU* (Sparkle) key, whichever ones the upstream sets
+# platform: plutil's xml1 indents a top-level key with one tab
+for k in $(sed -n 's:^	<key>\(SU[A-Za-z]*\)</key>$:\1:p' "$plist"); do plutil -remove "$k" "$plist"; done
 plutil -replace CFBundleIdentifier -string dev.mavergreen.iterm2.app "$plist"
 plutil -replace CFBundleName -string "Mavericks iTerm2" "$plist"
 plutil -replace CFBundleDisplayName -string "Mavericks iTerm2" "$plist"

@@ -154,5 +154,13 @@ if [ -d "$T/good/iTerm2.app" ]; then
   logged 'Elsewhere.nib' || fail "check_reads_given_manifests: the refusal does not name Elsewhere.nib"
 fi
 
+# spec: BUILD.md "Resources and the bundle" -- no SU* key, whichever ones the upstream sets: 3.2.9 adds SUFeedURL
+plutil -insert SUFeedURL -string https://example.invalid "$T/src/plists/iTerm2.plist"
+plutil -insert SUEnableAutomaticChecks -bool true "$T/src/plists/iTerm2.plist"
+if assemble "$T/su/iTerm2.app"; then
+  plutil -convert xml1 -o - "$T/su/iTerm2.app/Contents/Info.plist" | grep -q '<key>SU' && fail "assemble_drops_every_su_key: an SU* key is left"
+else
+  fail "assemble_drops_every_su_key: $(grep -v refused "$T/log" | head -1)"
+fi
 [ "$fails" -eq 0 ] || { echo "bundle-inputs-test: $fails failure(s)" >&2; exit 1; }
 echo "bundle-inputs-test: OK"

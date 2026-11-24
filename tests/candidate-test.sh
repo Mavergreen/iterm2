@@ -94,6 +94,20 @@ for c in "$REPO_ROOT"/candidates/*/; do
     done
   fi
 done
+# spec: plan 2026-11-22-iterm2-3.2.9-compiles Task 5 -- a candidate links for 10.9: given a configured candidate
+#       build dir (ITERM_CANDIDATE_BUILD_DIR), record-build builds it, the app holds iTerm2 and image_decoder, and
+#       shipyard's compat guard passes every Mach-O in it (floor 10.9, recorded SDK, symbol set). Without one it
+#       is not run: a candidate build takes most of an hour.
+if [ -n "${ITERM_CANDIDATE_BUILD_DIR:-}" ]; then
+  ev=$(mktemp -d "${TMPDIR:-/tmp}/candidate-links.XXXXXX")
+  sh "$REPO_ROOT/build/record-build.sh" "$ITERM_CANDIDATE_BUILD_DIR" "$ev/evidence" >"$ev/log" 2>&1 \
+    || fail "candidate_links: record-build: $(grep -m1 -e BLOCKED -e FAIL "$ev/log" || tail -1 "$ev/log")"
+  for x in Contents/MacOS/iTerm2 Contents/Resources/image_decoder; do
+    [ -f "$ITERM_CANDIDATE_BUILD_DIR/iTerm2.app/$x" ] || fail "candidate_links: no $x"
+  done
+  grep -q '"compat": "PASS"' "$ev/evidence/findings.json" 2>/dev/null || fail "candidate_links: compat is not PASS"
+  grep -q '"build_status": "PASS"' "$ev/evidence/findings.json" 2>/dev/null || fail "candidate_links: build_status is not PASS"
+fi
 [ "$n" -gt 0 ] || fail "candidates: none found"
 [ "$fails" -eq 0 ] || { echo "candidate-test: $fails failure(s)" >&2; exit 1; }
 echo "candidate-test: OK"
