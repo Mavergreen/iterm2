@@ -27,6 +27,9 @@ set(ITERM_METADATA_IDS
   appkit-textalignment-v1
   webkit-wkwebview-v1
   launchservices-default-app-v2)
+# The driver tests this build runs, each tests/drivers/<name>-driver.m (tests/drivers/CMakeLists.txt).
+set(ITERM_TABLE_DRIVERS smoke tmux-control-c tmux-injection support-directory url-command scp-failure
+  restart-for-update updater-preferences image-decoder)
 set(ITERM_TARGETS iTerm2 iTerm2Shared SSKeychain image_decoder)
 set(ITERM_ROW_iTerm2
   KIND executable  EXPORT_PREFIX ITERM2  ARC OFF  PREFIX_HEADER ""

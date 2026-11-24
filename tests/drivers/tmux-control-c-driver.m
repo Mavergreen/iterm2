@@ -6,8 +6,8 @@
 
 DRIVER_MAIN({
     FakeTmuxSession *session = [[[FakeTmuxSession alloc] init] autorelease];
-    TmuxGateway *gateway = [[[TmuxGateway alloc] initWithDelegate:session] autorelease];
-    TmuxController *controller = [[[TmuxController alloc] initWithGateway:gateway clientName:@"driver"] autorelease];
+    TmuxGateway *gateway = FakeTmuxGateway(session);
+    TmuxController *controller = FakeTmuxController(gateway);
     session.controller = controller;
     [controller sendControlC];
     NSString *all = [session.written componentsJoinedByString:@""];

@@ -89,7 +89,9 @@ for c in "$REPO_ROOT"/candidates/*/; do
     else
       fail "candidate_has_resources: $name has a targets table but no resources/compiled.tsv, app-resources.tsv and source-contract.json"
     fi
-    for drv in $(sed -n 's/^set(ITERM_TABLE_DRIVERS \(.*\))$/\1/p' "$t"); do
+    drvs=$(sed -n '/^set(ITERM_TABLE_DRIVERS/,/)/p' "$t" | sed 's/#.*//; s/set(ITERM_TABLE_DRIVERS//; s/)//')
+    [ -n "$(echo $drvs)" ] || fail "table_driver_has_source: $name names no drivers"
+    for drv in $drvs; do
       [ -f "$REPO_ROOT/tests/drivers/$drv-driver.m" ] || fail "table_driver_has_source: $name names driver $drv"
     done
   fi
