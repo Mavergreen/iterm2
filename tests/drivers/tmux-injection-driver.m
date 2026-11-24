@@ -27,8 +27,8 @@ static NSString *hex(NSString *s) {
 }
 
 static TmuxController *controllerFor(FakeTmuxSession *session) {
-    TmuxGateway *gateway = [[[TmuxGateway alloc] initWithDelegate:session] autorelease];
-    TmuxController *controller = [[[TmuxController alloc] initWithGateway:gateway clientName:@"driver"] autorelease];
+    TmuxGateway *gateway = FakeTmuxGateway(session);
+    TmuxController *controller = FakeTmuxController(gateway);
     session.controller = controller;
     return controller;
 }

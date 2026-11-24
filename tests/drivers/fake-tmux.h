@@ -6,3 +6,8 @@
 @property(nonatomic, readonly) NSMutableArray<NSString *> *written;
 @property(nonatomic, assign) TmuxController *controller;
 @end
+
+// spec: BUILD.md "Build evidence" -- a gateway and controller over a fake session, made with the
+//       initializers of the upstream the driver is built against (ITERM_DRIVER_UPSTREAM)
+TmuxGateway *FakeTmuxGateway(FakeTmuxSession *session);
+TmuxController *FakeTmuxController(TmuxGateway *gateway);

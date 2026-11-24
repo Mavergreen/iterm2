@@ -5,7 +5,7 @@
 
 DRIVER_MAIN({
     FakeTmuxSession *session = [[[FakeTmuxSession alloc] init] autorelease];
-    TmuxGateway *gateway = [[[TmuxGateway alloc] initWithDelegate:session] autorelease];
+    TmuxGateway *gateway = FakeTmuxGateway(session);
     DRIVER_EXPECT(gateway.delegate == session, "smoke: the gateway keeps its session");
     [gateway sendCommand:@"list-sessions" responseTarget:nil responseSelector:NULL];
     DRIVER_EXPECT([[session.written componentsJoinedByString:@""] isEqualToString:@"list-sessions\r"],

@@ -3,7 +3,16 @@
 #import <objc/runtime.h>
 #import "driver.h"
 #import "SCPFile.h"
+#if ITERM_DRIVER_UPSTREAM >= 30200
+// platform: 3.2.9 renamed iTermGrowlDelegate to iTermNotificationController and growlNotify: to notify:
+#import "iTermNotificationController.h"
+#define ITERM_DRIVER_NOTIFIER iTermNotificationController
+#define ITERM_DRIVER_NOTIFY @selector(notify:withDescription:)
+#else
 #import "iTermGrowlDelegate.h"
+#define ITERM_DRIVER_NOTIFIER iTermGrowlDelegate
+#define ITERM_DRIVER_NOTIFY @selector(growlNotify:withDescription:)
+#endif
 
 static NSMutableArray *notified;
 
@@ -37,7 +46,7 @@ static NSArray *transfer(BOOL download) {
 
 DRIVER_MAIN({
     notified = [NSMutableArray array];
-    Method m = class_getInstanceMethod([iTermGrowlDelegate class], @selector(growlNotify:withDescription:));
+    Method m = class_getInstanceMethod([ITERM_DRIVER_NOTIFIER class], ITERM_DRIVER_NOTIFY);
     method_setImplementation(m, (IMP)record);
 
     for (NSNumber *download in @[ @YES, @NO ]) {

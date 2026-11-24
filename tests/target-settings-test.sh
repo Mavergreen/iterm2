@@ -141,7 +141,7 @@ fixture 'list(APPEND ITERM_ROW_iTerm2Shared CXX_STANDARD "gnu++11 -O0")' && fail
   || grep -q 'ITERM_TARGETS_FILE' "$T/log" || fail "missing_table_refused: the refusal does not name ITERM_TARGETS_FILE"
 
 # spec: candidates/README.md -- the 3.2.9 table: iTerm2SharedARC (new since 3.0.15), ARC, its pch, sources/proto first
-printf 'include("%s")\nforeach(t IN LISTS ITERM_TARGETS)\n  message("${t}: ${ITERM_ROW_${t}}")\nendforeach()\nmessage("LANGUAGES: ${ITERM_LANGUAGES}")\nmessage("METADATA: ${ITERM_METADATA_IDS}")\nmessage("COLORPICKER: ${ITERM_COLORPICKER_TARGETS}")\nmessage("ALLOW: ${ITERM_COMPAT_ALLOW_SELECTORS}")\n' \
+printf 'include("%s")\nforeach(t IN LISTS ITERM_TARGETS)\n  message("${t}: ${ITERM_ROW_${t}}")\nendforeach()\nmessage("LANGUAGES: ${ITERM_LANGUAGES}")\nmessage("METADATA: ${ITERM_METADATA_IDS}")\nmessage("COLORPICKER: ${ITERM_COLORPICKER_TARGETS}")\nmessage("ALLOW: ${ITERM_COMPAT_ALLOW_SELECTORS}")\nmessage("DRIVERS: ${ITERM_TABLE_DRIVERS}")\n' \
   "$REPO_ROOT/candidates/3.2.9/targets.cmake" > "$T/read-table.cmake"
 "$CMAKE" -P "$T/read-table.cmake" > "$T/table.txt" 2>&1 || fail "candidate_table_has_shared_arc: the 3.2.9 table does not load: $(tail -1 "$T/table.txt")"
 row=$(grep '^iTerm2SharedARC: ' "$T/table.txt" || :)
@@ -174,6 +174,14 @@ done
 grep -q 'ITERM_COMPAT_ALLOW_SELECTORS' "$REPO_ROOT/cmake/targets/3.0.15.cmake" && fail "shipping_allows_no_selectors: 3.0.15 allows some"
 grep -q 'set(ITERM_COMPAT_ALLOW_SELECTORS "${ITERM_COMPAT_ALLOW_SELECTORS}" CACHE INTERNAL' "$REPO_ROOT/CMakeLists.txt" \
   || fail "compat_allow_selectors_reach_record_build: CMakeLists.txt does not cache them"
+# spec: BUILD.md "Targets" -- a table names every driver its build runs; 3.0.15 runs them all, and 3.2.9 leaves
+#       out support-directory, url-command and tmux-injection until patches 0006, 0008 and 0012 are ported
+grep -q '^DRIVERS: smoke;tmux-control-c;scp-failure;restart-for-update;updater-preferences;image-decoder;metal-unavailable$' "$T/table.txt" \
+  || fail "candidate_table_drivers: $(grep '^DRIVERS' "$T/table.txt")"
+printf 'include("%s")\nmessage("${ITERM_TABLE_DRIVERS}")\n' "$REPO_ROOT/cmake/targets/3.0.15.cmake" > "$T/read-ship-drv.cmake"
+[ "$("$CMAKE" -P "$T/read-ship-drv.cmake" 2>&1)" = "smoke;tmux-control-c;tmux-injection;support-directory;url-command;scp-failure;restart-for-update;updater-preferences;image-decoder" ] \
+  || fail "shipping_table_drivers: 3.0.15 runs $("$CMAKE" -P "$T/read-ship-drv.cmake" 2>&1)"
+grep -q '^iterm_add_driver(\(smoke\|scp-failure\|url-command\)' "$REPO_ROOT/tests/drivers/CMakeLists.txt" && fail "drivers_from_table: tests/drivers/CMakeLists.txt still names a driver itself"
 grep -q '^COLORPICKER: iTerm2Shared;iTerm2SharedARC;iTerm2$' "$T/table.txt" || fail "candidate_table_colorpicker_targets: $(grep COLORPICKER "$T/table.txt")"
 printf 'include("%s")\nmessage("${ITERM_COLORPICKER_TARGETS}")\n' "$REPO_ROOT/cmake/targets/3.0.15.cmake" > "$T/read-ship-cp.cmake"
 [ "$("$CMAKE" -P "$T/read-ship-cp.cmake" 2>&1)" = "iTerm2Shared;iTerm2" ] || fail "shipping_table_colorpicker_targets: 3.0.15 is not iTerm2Shared;iTerm2"
