@@ -9,13 +9,15 @@
 #   dispositions").
 set(ITERM_LANGUAGES C OBJC CXX OBJCXX)
 # The Recaulk SDK-metadata recipes (cmake/ITermMetadata.cmake): 3.0.15's, with the newer versions Recaulk
-# made for 3.2.9 in their place, and the new ones (Recaulk 20261123.3). Each combined recipe contains the
-# one it replaces on the same header (foundation-array-v3 the generics recipe, appkit-view-v3
+# made for 3.2.9 in their place, and the new ones (Recaulk 20261123.3), with Recaulk 20261124.2's combined
+# AppKit recipes (each over the one it was; they declare getters as properties, the NS_OPTIONS/NS_ENUM types
+# and NSView's and NSViewController's designated initializers, as the 10.12+ SDKs do). Each combined recipe contains the
+# one it replaces on the same header (foundation-array-v3 the generics recipe, appkit-view-v4
 # appkit-view-properties-v2 and NSVisualEffectView, appkit-alert-v2 appkit-alert-style-v1, and so on), since
 # two recipes may not edit one header.
-# Declarations only, so their uses still need guards on 10.9: appkit-viewcontroller-v2's viewWillAppear and
+# Declarations only, so their uses still need guards on 10.9: appkit-viewcontroller-v3's viewWillAppear and
 # viewDidLayout are never sent there; appkit-accessibility-v4's NSAccessibilityElement class is nil there;
-# appkit-color-separator-v1's +separatorColor is 10.14; 10.9 has no accessibility* methods, so calling super's or
+# appkit-color-v2's +separatorColor is 10.14; 10.9 has no accessibility* methods, so calling super's or
 # setting one on a plain view or cell needs respondsToSelector: first.
 set(ITERM_METADATA_IDS
   foundation-array-v3
@@ -27,36 +29,36 @@ set(ITERM_METADATA_IDS
   foundation-filemanager-v3
   foundation-objcruntime-v3
   foundation-geometry-v2
-  appkit-view-v3
-  appkit-control-v2
-  appkit-cell-properties-v4
-  appkit-textfield-properties-v1
+  appkit-view-v4
+  appkit-control-v3
+  appkit-cell-properties-v5
+  appkit-textfield-v2
   appkit-windowcontroller-properties-v1
-  appkit-event-v2
-  appkit-window-v4
-  appkit-viewcontroller-v2
+  appkit-event-v3
+  appkit-window-v5
+  appkit-viewcontroller-v3
   appkit-searchfield-delegate-v1
-  appkit-textalignment-v1
+  appkit-text-v2
   webkit-wkwebview-v1
   launchservices-default-app-v2
   corefoundation-availability-v1
-  appkit-compositing-v1
+  appkit-graphics-v2
   appkit-alert-v2
   appkit-buttoncell-names-v1
   appkit-accessibility-v4
   foundation-filecoordinator-v2
   foundation-string-v2
   foundation-keyvalueobserving-v2
-  appkit-color-separator-v1
-  appkit-appearance-name-v1
-  appkit-menuitem-identifier-v1
+  appkit-color-v2
+  appkit-appearance-name-v2
+  appkit-menuitem-v2
   foundation-url-v2
   foundation-attributedstring-v2
   appkit-tablecolumn-title-v1
   appkit-application-v1
   appkit-tabview-v1
   appkit-tabviewitem-v1
-  appkit-nib-v1
+  appkit-nib-v2
   appkit-attributedstring-v1
   appkit-textattachment-v1)
 # Drivers only this upstream builds, each tests/drivers/<name>-driver.m.
