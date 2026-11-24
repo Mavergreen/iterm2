@@ -6,7 +6,11 @@ cmake_minimum_required(VERSION 3.25)
 #       compiler detection runs only the verified family compiler.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ITermInputs.cmake")
 # spec: BUILD.md "Targets" -- the targets table the inputs name says which languages its sources need
+# platform: a table that sets no allowed selectors must not read the cache's, left by another table's configure
+set(ITERM_COMPAT_ALLOW_SELECTORS "")
 include("${ITERM_TARGETS_FILE}")
+# spec: BUILD.md "Build evidence" -- record-build.sh hands the table's allowed selectors to the compat guard
+set(ITERM_COMPAT_ALLOW_SELECTORS "${ITERM_COMPAT_ALLOW_SELECTORS}" CACHE INTERNAL "post-10.9 selectors the compat guard's list allows")
 if(OBJCXX IN_LIST ITERM_LANGUAGES OR CXX IN_LIST ITERM_LANGUAGES)
   get_filename_component(_iterm_cl_dir "${ITERM_CLANG22_COMPILER}" DIRECTORY)
   foreach(_iterm_lang CXX OBJCXX)
@@ -63,8 +67,6 @@ iterm_add_targets(
   PRODUCT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/product"
   # spec: BUILD.md "Targets" -- the patches the inputs applied: a candidate's own, never the shipping ones
   PATCH_DIR "${ITERM_PATCHES_DIR}")
-# spec: BUILD.md "Build evidence" -- record-build.sh hands the table's allowed selectors to the compat guard
-set(ITERM_COMPAT_ALLOW_SELECTORS "${ITERM_COMPAT_ALLOW_SELECTORS}" CACHE INTERNAL "post-10.9 selectors the compat guard's list allows")
 # spec: BUILD.md "Targets" -- the table names the targets that include ColorPicker's headers
 if(NOT ITERM_COLORPICKER_TARGETS)
   message(FATAL_ERROR "${ITERM_TARGETS_FILE} sets no ITERM_COLORPICKER_TARGETS")

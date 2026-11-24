@@ -249,6 +249,17 @@ if [ -n "${CLANG22:-}" ]; then
   { logged "not the family's clang 22" || logged "compiles only with"; } && fail "the installed clang22 was refused"
   grep -q 'Check for working OBJC compiler: '"$CLANG22"' - skipped\|The OBJC compiler identification is Clang 22' "$T/log" \
     || fail "configure did not detect the installed clang22"
+  # spec: BUILD.md "Build evidence" -- a build dir reconfigured from a candidate's inputs to the shipping ones
+  #       keeps none of the candidate's allowed selectors
+  gate "$CLANG22" -DITERM_INPUTS_FILE="$T/g/inputs.cmake" || :
+  sed -i '' "s|$REPO_ROOT/cmake/targets/3.0.15.cmake|$REPO_ROOT/candidates/3.2.9/targets.cmake|" "$T/g/inputs.cmake"
+  "$CMAKE" -S "$REPO_ROOT" -B "$T/g/b" >"$T/log" 2>&1 || :
+  grep -q '^ITERM_COMPAT_ALLOW_SELECTORS:INTERNAL=labelColor;secondaryLabelColor$' "$T/g/b/CMakeCache.txt" \
+    || fail "allowed_selectors_cached: the candidate's are not in the cache ($(grep ALLOW_SELECTORS "$T/g/b/CMakeCache.txt"))"
+  sed -i '' "s|$REPO_ROOT/candidates/3.2.9/targets.cmake|$REPO_ROOT/cmake/targets/3.0.15.cmake|" "$T/g/inputs.cmake"
+  "$CMAKE" -S "$REPO_ROOT" -B "$T/g/b" >"$T/log" 2>&1 || :
+  grep -q '^ITERM_COMPAT_ALLOW_SELECTORS:INTERNAL=$' "$T/g/b/CMakeCache.txt" \
+    || fail "allowed_selectors_not_inherited: the shipping reconfigure kept $(grep ALLOW_SELECTORS "$T/g/b/CMakeCache.txt")"
   GATE_PIN=22.1.7-mavericks.1 gate "$CLANG22" -DITERM_INPUTS_FILE="$T/g/inputs.cmake" && fail "a clang22 other than the pin was accepted"
   logged "not the pinned clang22 22.1.7" || fail "a clang22 other than the pin was not refused by version"
   GATE_SHA=0123abcd gate "$CLANG22" -DITERM_INPUTS_FILE="$T/g/inputs.cmake" && fail "a short resource SHA-256 was accepted"
