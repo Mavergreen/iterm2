@@ -1,0 +1,22 @@
+NSPopover.appearance is an NSPopoverAppearance on 10.9.
+
+The 10.9 SDK types the property as the NSPopoverAppearance enum; 10.10 made it an
+NSAppearance. With the 10.9 SDK the help popover takes the HUD style, 10.9's dark
+one, instead of the vibrant dark appearance.
+
+--- a/sources/iTermMenuOpener.m
++++ b/sources/iTermMenuOpener.m
+@@ -113,7 +113,13 @@
+ 
+     // Create popover
+     NSPopover *popover = [[NSPopover alloc] init];
++#if MAC_OS_X_VERSION_MAX_ALLOWED < 101000
++    // platform: 10.9's NSPopover.appearance is an NSPopoverAppearance, not an NSAppearance (10.10); its
++    // dark style is the HUD one.
++    popover.appearance = NSPopoverAppearanceHUD;
++#else
+     popover.appearance = [NSAppearance appearanceNamed:NSAppearanceNameVibrantDark];
++#endif
+     [popover setContentSize:viewController.view.frame.size];
+     [popover setBehavior:NSPopoverBehaviorTransient];
+     [popover setAnimates:YES];
