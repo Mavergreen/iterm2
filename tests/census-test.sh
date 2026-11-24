@@ -92,6 +92,12 @@ if [ -f "$cc" ]; then
 else
   fail "objc_weak_passed: no compile_commands.json"
 fi
+# spec: BUILD.md "Census" -- UPDATER_ID=ON compiles with the registry's updater bundle id and releases URL, as the row's UPDATER_ID
+if [ -f "$cc" ]; then
+  grep '"command"' "$cc" | grep 'census_LIB' | grep -q -- '-DITERM_UPDATER_BUNDLE_ID=' || fail "updater_id_passed: Lib compiles without ITERM_UPDATER_BUNDLE_ID"
+  grep '"command"' "$cc" | grep 'census_LIB' | grep -q -- '-DITERM_RELEASES_URL=' || fail "updater_id_passed: Lib compiles without ITERM_RELEASES_URL"
+  if grep '"command"' "$cc" | grep 'census_APP' | grep -q -- 'ITERM_UPDATER_BUNDLE_ID'; then fail "updater_id_passed: App (UPDATER_ID=OFF) compiles with it"; fi
+fi
 sed 's/^CXX_STANDARD=.*/CXX_STANDARD=gnu++99/' "$T/src/settings" > "$T/bad-cxx"
 if census "$T/bad-cxx" "$T/out5"; then fail "cxx_standard_validated: gnu++99 was accepted"; fi
 grep -q 'CXX_STANDARD' "$T/log" || fail "cxx_standard_validated: the refusal does not name CXX_STANDARD: $(tail -3 "$T/log")"

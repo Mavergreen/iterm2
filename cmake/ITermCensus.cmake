@@ -1,7 +1,7 @@
 # ITermCensus.cmake -- one object library per target of a candidate upstream, for build/census.sh.
 #
 # iterm_census(SETTINGS <abs> SOURCE_DIR <abs> PROJECT <rel .xcodeproj> SDK <abs> RECIPES <abs>
-#              METADATA_DIR <abs> LIST_FILE <abs>)
+#              METADATA_DIR <abs> LIST_FILE <abs> UPDATER_BUNDLE_ID <id> RELEASES_URL <https url>)
 #   SETTINGS is a key file read as data, never evaluated: blank lines and # comments are skipped, every other
 #   line is KEY=VALUE, and each TARGET= line starts a block. Every block sets exactly these keys:
 #     TARGET         the Xcode target's name in PROJECT
@@ -16,20 +16,22 @@
 #     METADATA       ON | OFF: the Recaulk SDK-metadata overlay
 #     OBJC_WEAK      ON | OFF: -fobjc-weak (__weak under manual reference counting), as the row's OBJC_WEAK
 #     CXX_STANDARD   the row's CXX_STANDARD for C++ and Objective-C++ (c++11, gnu++11, ...), or empty
+#     UPDATER_ID     ON | OFF: as the row's UPDATER_ID, define ITERM_UPDATER_BUNDLE_ID and ITERM_RELEASES_URL
+#                    from UPDATER_BUNDLE_ID and RELEASES_URL (shipyard's registry, cmake/ITermUpdaterIdentity.cmake)
 #   Each block is copied by hand from that candidate's pbxproj, like ITermTargets.cmake's rows; a missing,
 #   repeated or unknown key, or a target PROJECT does not have, is refused, never defaulted.
 #   LIST_FILE gets one "<prefix>\t<target>" line per target (census_<prefix> is its object library).
 #
 # spec: BUILD.md "Census" -- compiled at -O0 with no error limit: the census wants every diagnostic, not code.
 
-set(_ITERM_CENSUS_KEYS TARGET PREFIX ARC PREFIX_HEADER C_STANDARD C_EXTENSIONS INCLUDES DEFINES METADATA OBJC_WEAK CXX_STANDARD)
+set(_ITERM_CENSUS_KEYS TARGET PREFIX ARC PREFIX_HEADER C_STANDARD C_EXTENSIONS INCLUDES DEFINES METADATA OBJC_WEAK CXX_STANDARD UPDATER_ID)
 
 function(_iterm_census_check key value where)
   if(key STREQUAL "TARGET")
     set(re "^[A-Za-z0-9 _.+-]+$")
   elseif(key STREQUAL "PREFIX")
     set(re "^[A-Z0-9_]+$")
-  elseif(key MATCHES "^(ARC|C_EXTENSIONS|METADATA|OBJC_WEAK)$")
+  elseif(key MATCHES "^(ARC|C_EXTENSIONS|METADATA|OBJC_WEAK|UPDATER_ID)$")
     set(re "^(ON|OFF)$")
   elseif(key STREQUAL "C_STANDARD")
     set(re "^(99|11)$")
@@ -49,7 +51,7 @@ function(_iterm_census_check key value where)
 endfunction()
 
 function(iterm_census)
-  cmake_parse_arguments(A "" "SETTINGS;SOURCE_DIR;PROJECT;SDK;RECIPES;METADATA_DIR;LIST_FILE" "" ${ARGN})
+  cmake_parse_arguments(A "" "SETTINGS;SOURCE_DIR;PROJECT;SDK;RECIPES;METADATA_DIR;LIST_FILE;UPDATER_BUNDLE_ID;RELEASES_URL" "" ${ARGN})
   if(A_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "iterm_census: unexpected arguments: ${A_UNPARSED_ARGUMENTS}")
   endif()
@@ -149,6 +151,13 @@ function(iterm_census)
     endif()
     if(B${i}_OBJC_WEAK)
       target_compile_options(${t} PRIVATE "$<$<COMPILE_LANGUAGE:OBJC,OBJCXX>:-fobjc-weak>")
+    endif()
+    if(B${i}_UPDATER_ID)
+      if(NOT "${A_UPDATER_BUNDLE_ID}" MATCHES "^[A-Za-z0-9.-]+$" OR NOT "${A_RELEASES_URL}" MATCHES "^https://[A-Za-z0-9./_-]+$")
+        message(FATAL_ERROR "iterm_census: ${B${i}_TARGET} sets UPDATER_ID=ON, but UPDATER_BUNDLE_ID '${A_UPDATER_BUNDLE_ID}' or RELEASES_URL '${A_RELEASES_URL}' is not usable")
+      endif()
+      target_compile_definitions(${t} PRIVATE "ITERM_UPDATER_BUNDLE_ID=\"${A_UPDATER_BUNDLE_ID}\""
+                                              "ITERM_RELEASES_URL=\"${A_RELEASES_URL}\"")
     endif()
     if(NOT B${i}_CXX_STANDARD STREQUAL "")
       target_compile_options(${t} PRIVATE "$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-std=${B${i}_CXX_STANDARD}>")

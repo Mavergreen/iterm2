@@ -3,7 +3,7 @@
 # iTerm2.xcodeproj (target level, else project level).
 # spec: BUILD.md "Targets" -- the row keys are documented in cmake/ITermTargets.cmake
 # spec: candidates/README.md -- what this table does not yet carry, and which plan adds it:
-#   PRODUCT_SOURCES and UPDATER_ID come with patch 0004's port (Milestone C plan 2); -lc++, the link order
+#   PRODUCT_SOURCES and UPDATER_ID are 3.0.15's, for patch 0019 (0004's port); -lc++, the link order
 #   of the two shared libraries and any WEAK_CLASSES are settled when the candidate first links (plan 1,
 #   Task 5); NMSSH, Sparkle and ColorPicker are linked or dropped as in 3.0.15 (BUILD.md "Dependency
 #   dispositions").
@@ -68,12 +68,14 @@ set(ITERM_ROW_iTerm2
   LINK iTerm2Shared iTerm2SharedARC
   FRAMEWORKS IOKit OpenDirectory Security ScriptingBridge AppKit Carbon Quartz
   SDK_LIBS aprutil-1 icucore ncurses  LINK_OPTIONS -ObjC  DEPENDS image_decoder  METADATA ON  OBJC_WEAK ON
-  DEFINES ITERM_NO_METAL ITERM_NO_TOUCH_BAR)
+  DEFINES ITERM_NO_METAL ITERM_NO_TOUCH_BAR
+  PRODUCT_SOURCES SUUpdater.m iTermFamilyVersion.m)
 set(ITERM_ROW_iTerm2Shared
   KIND static  EXPORT_PREFIX ITERM2_SHARED  ARC OFF  PREFIX_HEADER sources/iTerm2.pch
   C_STANDARD 99  C_EXTENSIONS ON  OPTIMIZATION s  INCLUDES sources/proto ThirdParty sources/Metal/Support
-  LINK SSKeychain  FRAMEWORKS Cocoa  METADATA ON  OBJC_WEAK ON  CXX_STANDARD gnu++11
-  DEFINES ITERM_NO_METAL ITERM_NO_TOUCH_BAR)
+  LINK SSKeychain  FRAMEWORKS Cocoa  METADATA ON  OBJC_WEAK ON  CXX_STANDARD gnu++11  UPDATER_ID ON
+  DEFINES ITERM_NO_METAL ITERM_NO_TOUCH_BAR
+  PRODUCT_SOURCES iTermFamilyUpdaterPreferences.m)
 set(ITERM_ROW_iTerm2SharedARC
   KIND static  EXPORT_PREFIX ITERM2_SHARED_ARC  ARC ON  PREFIX_HEADER sources/iTerm2.pch
   C_STANDARD 99  C_EXTENSIONS ON  OPTIMIZATION s  INCLUDES sources/proto ThirdParty

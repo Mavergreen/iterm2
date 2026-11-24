@@ -49,6 +49,9 @@ for c in "$REPO_ROOT"/candidates/*/; do
       want=$(printf '%s\n' "$blk" | sed -n 's/.*CXX_STANDARD \([^ )]*\).*/\1/p')
       got=$(printf '%s\n' "$cblk" | sed -n 's/^CXX_STANDARD=//p')
       [ "$want" = "$got" ] || fail "census_cxx_standard_matches_table: $name $row is '$got' in census-settings, '$want' in targets.cmake"
+      want=$(printf '%s\n' "$blk" | sed -n 's/.*UPDATER_ID \([A-Z]*\).*/\1/p'); [ -n "$want" ] || want=OFF
+      got=$(printf '%s\n' "$cblk" | sed -n 's/^UPDATER_ID=//p')
+      [ "$want" = "$got" ] || fail "census_updater_id_matches_table: $name $row is '$got' in census-settings, '$want' in targets.cmake"
     done
     for drv in $(sed -n 's/^set(ITERM_TABLE_DRIVERS \(.*\))$/\1/p' "$t"); do
       [ -f "$REPO_ROOT/tests/drivers/$drv-driver.m" ] || fail "table_driver_has_source: $name names driver $drv"

@@ -20,6 +20,7 @@ include(MavericksSDKMetadata)
 include(MavericksXcodeInputs)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ITermMetadata.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ITermCensus.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ITermUpdaterIdentity.cmake")
 
 if(NOT DEFINED ITERM_CENSUS_PROJECT OR ITERM_CENSUS_PROJECT STREQUAL "")
   set(ITERM_CENSUS_PROJECT iTerm2.xcodeproj)
@@ -31,4 +32,6 @@ iterm_census(
   SDK "${CMAKE_OSX_SYSROOT}"
   RECIPES "${ITERM_RECAULK_RECIPES}"
   METADATA_DIR "${CMAKE_BINARY_DIR}/sdk-metadata"
-  LIST_FILE "${CMAKE_BINARY_DIR}/census-targets.tsv")
+  LIST_FILE "${CMAKE_BINARY_DIR}/census-targets.tsv"
+  UPDATER_BUNDLE_ID "${ITERM_UPDATER_BUNDLE_ID}"
+  RELEASES_URL "${ITERM_RELEASES_URL}")
