@@ -17,8 +17,11 @@ set(ITERM_LANGUAGES C OBJC CXX OBJCXX)
 # two recipes may not edit one header.
 # Declarations only, so their uses still need guards on 10.9: appkit-viewcontroller-v3's viewWillAppear and
 # viewDidLayout are never sent there; appkit-accessibility-v4's NSAccessibilityElement class is nil there;
-# appkit-color-v2's +separatorColor is 10.14; 10.9 has no accessibility* methods, so calling super's or
-# setting one on a plain view or cell needs respondsToSelector: first.
+# appkit-color-v3's +separatorColor and +unemphasizedSelectedTextColor are 10.14; 10.9 has no accessibility*
+# methods, so calling super's or setting one on a plain view or cell needs respondsToSelector: first.
+# Recaulk 20261124.5's appkit-color-v3, appkit-graphicscontext-v2 and foundation-timer-v2 declare, and its
+# librecaulk-objc.a provides on 10.9, the +labelColor, +linkColor, +graphicsContextWithCGContext:flipped: and
+# NSTimer block methods 3.2.9 sends unguarded.
 set(ITERM_METADATA_IDS
   foundation-array-v3
   foundation-dictionary-v2
@@ -49,7 +52,9 @@ set(ITERM_METADATA_IDS
   foundation-filecoordinator-v2
   foundation-string-v2
   foundation-keyvalueobserving-v2
-  appkit-color-v2
+  appkit-color-v3
+  appkit-graphicscontext-v2
+  foundation-timer-v2
   appkit-appearance-name-v2
   appkit-menuitem-v2
   foundation-url-v2
