@@ -1,0 +1,68 @@
+No LocalAuthentication on Mavericks: ITERM_NO_LOCAL_AUTHENTICATION compiles it out.
+
+10.9 has no LocalAuthentication framework (10.10), and upstream asks for it only
+on 10.11 and later. On older systems it already skips authentication and
+unlocks the password manager, as 3.0.15 did, which had no authentication there.
+Under ITERM_NO_LOCAL_AUTHENTICATION the framework is not imported, the methods
+that use it are left out, and requestAuthenticationIfPossible takes that same
+path.
+
+--- a/sources/iTermPasswordManagerWindowController.m
++++ b/sources/iTermPasswordManagerWindowController.m
+@@ -13,7 +13,9 @@
+ #import "iTermApplication.h"
+ #import "iTermSearchField.h"
+ #import "iTermSystemVersion.h"
++#ifndef ITERM_NO_LOCAL_AUTHENTICATION
+ #import <LocalAuthentication/LocalAuthentication.h>
++#endif
+ #import <SSKeychain.h>
+ #import <Security/Security.h>
+ 
+@@ -77,6 +79,7 @@
+     return [[array sortedArrayUsingSelector:@selector(compare:)] retain];
+ }
+ 
++#ifndef ITERM_NO_LOCAL_AUTHENTICATION
+ + (void)authenticateWithPolicy:(LAPolicy)policy context:(LAContext *)myContext reply:(void(^)(BOOL success, NSError * __nullable error))reply NS_AVAILABLE_MAC(10_11) {
+     DLog(@"Requesting authentication with policy %@", @(policy));
+ 
+@@ -153,6 +156,7 @@
+     }
+     return [error localizedDescription];
+ }
++#endif  // ITERM_NO_LOCAL_AUTHENTICATION
+ 
+ - (instancetype)init {
+     self = [self initWithWindowNibName:@"iTermPasswordManager"];
+@@ -369,6 +373,11 @@
+         DLog(@"Already authenticated");
+         return;
+     }
++#ifdef ITERM_NO_LOCAL_AUTHENTICATION
++    // platform: 10.9 has no LocalAuthentication, so this is upstream's own path for an OS too old to check.
++    DLog(@"OS is too old to check auth. Setting auth flag to YES");
++    sAuthenticated = YES;
++#else
+     if (!NSClassFromString(@"LAContext") || !IsElCapitanOrLater()) {
+         DLog(@"OS is too old to check auth. Setting auth flag to YES");
+         sAuthenticated = YES;
+@@ -383,8 +392,10 @@
+             sAuthenticated = YES;
+         }
+     }
++#endif
+ }
+ 
++#ifndef ITERM_NO_LOCAL_AUTHENTICATION
+ - (BOOL)policyAvailableOnThisOSVersion:(LAPolicy)policy NS_AVAILABLE_MAC(10_11) {
+     switch (policy) {
+ #pragma clang diagnostic push
+@@ -439,6 +450,7 @@
+         }
+     }];
+ }
++#endif  // ITERM_NO_LOCAL_AUTHENTICATION
+ 
+ - (NSString *)selectedPassword {
+     DLog(@"selectedPassowrd");
