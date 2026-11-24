@@ -54,6 +54,7 @@ set(ITERM_METADATA_IDS
   appkit-menuitem-v2
   foundation-url-v2
   foundation-attributedstring-v2
+  foundation-locale-codes-v1
   appkit-tablecolumn-title-v1
   appkit-application-v1
   appkit-tabview-v1
