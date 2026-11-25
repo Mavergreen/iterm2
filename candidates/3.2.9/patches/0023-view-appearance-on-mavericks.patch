@@ -1,0 +1,80 @@
+View setup that 3.2.9 does in viewDidLoad and viewWillAppear also runs on Mavericks.
+
+10.9's NSViewController sends neither viewDidLoad nor viewWillAppear (10.10).
+Each controller below keeps its 10.10 path, and on a system whose
+NSViewController lacks the message it also runs the same setup from
+awakeFromNib, which 10.9 sends. Calling viewDidLoad or viewWillAppear
+directly instead would reach their [super ...] calls, which 10.9's
+NSViewController does not implement.
+
+- iTermTipCardViewController: the card's shadow, its fake bottom divider
+  and manual layout of its container (3.0.15 has the same viewDidLoad).
+- iTermAdvancedGPUSettingsViewController: the integrated-GPU choice is
+  enabled only when there are GPUs to choose between, so with no Metal it
+  is disabled.
+- ProfilesAdvancedPreferencesViewController: the "semantic history
+  disabled" tip shows exactly when Cmd-click does not open URLs (3.0.15
+  has the same viewWillAppear).
+
+A stopgap: it retires when Recaulk's opt-in view-controller lifecycle
+bridge sends these messages on 10.9.
+
+--- a/sources/ProfilesAdvancedPreferencesViewController.m
++++ b/sources/ProfilesAdvancedPreferencesViewController.m
+@@ -60,6 +60,10 @@
+                                              selector:@selector(updateSemanticHistoryDisabledLabel:)
+                                                  name:kPointerPrefsSemanticHistoryEnabledChangedNotification
+                                                object:nil];
++    // platform: 10.9's NSViewController sends no viewWillAppear (10.10); retires with Recaulk's lifecycle bridge
++    if (![NSViewController instancesRespondToSelector:@selector(viewWillAppear)]) {
++        [self updateSemanticHistoryDisabledLabel:nil];
++    }
+ }
+ 
+ - (NSArray *)keysForBulkCopy {
+--- a/sources/iTermAdvancedGPUSettingsViewController.m
++++ b/sources/iTermAdvancedGPUSettingsViewController.m
+@@ -17,8 +17,20 @@
+ 
+ @implementation iTermAdvancedGPUSettingsViewController
+ 
++- (void)awakeFromNib {
++    [super awakeFromNib];
++    // platform: 10.9's NSViewController sends no viewDidLoad (10.10); retires with Recaulk's lifecycle bridge
++    if (![NSViewController instancesRespondToSelector:@selector(viewDidLoad)]) {
++        [self setUpLoadedView];
++    }
++}
++
+ - (void)viewDidLoad {
+     [super viewDidLoad];
++    [self setUpLoadedView];
++}
++
++- (void)setUpLoadedView {
+ 
+     BOOL foundLowPower = NO;
+     BOOL foundHighPower = NO;
+--- a/sources/iTermTipCardViewController.m
++++ b/sources/iTermTipCardViewController.m
+@@ -96,8 +96,20 @@
+     [super dealloc];
+ }
+ 
++- (void)awakeFromNib {
++    [super awakeFromNib];
++    // platform: 10.9's NSViewController sends no viewDidLoad (10.10); retires with Recaulk's lifecycle bridge
++    if (![NSViewController instancesRespondToSelector:@selector(viewDidLoad)]) {
++        [self setUpLoadedView];
++    }
++}
++
+ - (void)viewDidLoad {
+     [super viewDidLoad];
++    [self setUpLoadedView];
++}
++
++- (void)setUpLoadedView {
+ 
+     _coverView.color = [NSColor whiteColor];
+ 

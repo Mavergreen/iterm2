@@ -19,11 +19,13 @@ if(TARGET driver-support-migration)
   target_link_options(driver-support-migration PRIVATE
     "SHELL:-Wl,-sectcreate,__TEXT,__info_plist,${CMAKE_CURRENT_SOURCE_DIR}/support-migration-Info.plist")
 endif()
-# spec: BUILD.md "Resources and the bundle" -- the nib driver loads the nibs of the app this build assembled
-if(TARGET driver-nib-load)
-  add_dependencies(driver-nib-load iTerm2-app)
-  target_compile_definitions(driver-nib-load PRIVATE "ITERM_DRIVER_APP=\"${CMAKE_BINARY_DIR}/iTerm2.app\"")
-endif()
+# spec: BUILD.md "Resources and the bundle" -- the nib and view drivers load the nibs of the app this build assembled
+foreach(t driver-nib-load driver-view-appearance)
+  if(TARGET ${t})
+    add_dependencies(${t} iTerm2-app)
+    target_compile_definitions(${t} PRIVATE "ITERM_DRIVER_APP=\"${CMAKE_BINARY_DIR}/iTerm2.app\"")
+  endif()
+endforeach()
 # spec: SMOKE.md check 5 -- a bare executable's main bundle is its own directory, so image_decoder and its
 #       sandbox profile go beside the driver, as they sit in the app's Resources
 if(TARGET driver-image-decoder)

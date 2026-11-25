@@ -47,13 +47,13 @@ legacy support directory, which is the same directory under 0006: it would delet
 `version.txt`, and otherwise stop on an alert to merge the directory with itself (driver
 `support-migration`).
 
-10.9's NSViewController never sends `viewWillAppear`, `viewDidAppear` or `viewDidLayout` (10.10). 3.2.9
-overrides them in four places; each update also runs on its change notification, so on 10.9 what is lost is
-the state shown when the view first appears: `KeysPreferencesViewController` (`updateDuplicateWarning`, the
-duplicate-hotkey warning), `PasteViewController` (`updateLabelColor`, the paste label's color in the
-window's accessory), `ProfilesAdvancedPreferencesViewController` (`updateSemanticHistoryDisabledLabel:`)
-and `ProfilePreferencesViewController` (`viewDidLayout`, which acts only on 10.14, so nothing is lost).
-Plan 2 gives the first three a 10.9 path and a driver.
+10.9's NSViewController never sends `viewDidLoad`, `viewWillAppear`, `viewDidAppear` or `viewDidLayout`
+(10.10). Patch 0023 runs three controllers' setup from `awakeFromNib` as well (driver `view-appearance`):
+the tip card's shadow and layout (broken on 10.9 in 3.0.15 too), the GPU choice disabled with no GPUs,
+and the "semantic history disabled" tip. The Keys pane's duplicate-hotkey warning is set first in
+`awakeFromNib` by upstream and loses only its refresh on reappearing; the paste indicator's label color
+is as in 3.0.15, which has the same `viewDidAppear`; `ProfilePreferencesViewController`'s `viewDidLayout`
+acts only on 10.14. All of it retires when Recaulk's opt-in lifecycle bridge lands.
 
 Launched on 10.9 (2026-11-24), it loads its main menu and runs startup, then throws on
 `-setAccessibilityLabel:` while opening the first window: it sends four 10.10 accessibility setters unguarded
