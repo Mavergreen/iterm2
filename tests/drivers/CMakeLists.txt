@@ -26,6 +26,10 @@ foreach(t driver-nib-load driver-view-appearance)
     target_compile_definitions(${t} PRIVATE "ITERM_DRIVER_APP=\"${CMAKE_BINARY_DIR}/iTerm2.app\"")
   endif()
 endforeach()
+if(TARGET driver-voiceover)
+  # spec: candidates/README.md -- 3.0.15's VoiceOver attribute rows, recorded by this driver on the 3.0.15 build
+  target_compile_definitions(driver-voiceover PRIVATE "ITERM_DRIVER_FIXTURE=\"${PROJECT_SOURCE_DIR}/tests/fixtures/voiceover-3.0.15.tsv\"")
+endif()
 # spec: SMOKE.md check 5 -- a bare executable's main bundle is its own directory, so image_decoder and its
 #       sandbox profile go beside the driver, as they sit in the app's Resources
 if(TARGET driver-image-decoder)
