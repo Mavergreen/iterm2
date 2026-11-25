@@ -75,10 +75,11 @@ set(ITERM_METADATA_IDS
   appkit-attributedstring-v1
   appkit-textattachment-v1)
 # The driver tests this build runs, each tests/drivers/<name>-driver.m (tests/drivers/CMakeLists.txt).
-# support-directory, tmux-injection and url-command test patches 0006, 0008 and 0012, which are not yet
-# ported to 3.2.9; they come back with those patches.
+# tmux-injection and url-command test patches 0008 and 0012, which are not yet ported to 3.2.9; they
+# come back with those patches.
 set(ITERM_TABLE_DRIVERS smoke tmux-control-c scp-failure restart-for-update
-  updater-preferences image-decoder metal-unavailable)
+  updater-preferences image-decoder metal-unavailable support-directory
+  support-migration)
 set(ITERM_TARGETS iTerm2 iTerm2Shared iTerm2SharedARC SSKeychain image_decoder)
 set(ITERM_ROW_iTerm2
   KIND executable  EXPORT_PREFIX ITERM2  ARC OFF  PREFIX_HEADER ""

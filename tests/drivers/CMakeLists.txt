@@ -13,6 +13,12 @@ foreach(d IN LISTS ITERM_TABLE_DRIVERS)
   endif()
   iterm_add_driver(${d} ${d}-driver.m ${extra})
 endforeach()
+# spec: BUILD.md "Identity and coexistence" -- the migration driver needs a CFBundleName of its own, which a
+#       bare executable reads from its __TEXT,__info_plist section
+if(TARGET driver-support-migration)
+  target_link_options(driver-support-migration PRIVATE
+    "SHELL:-Wl,-sectcreate,__TEXT,__info_plist,${CMAKE_CURRENT_SOURCE_DIR}/support-migration-Info.plist")
+endif()
 # spec: SMOKE.md check 5 -- a bare executable's main bundle is its own directory, so image_decoder and its
 #       sandbox profile go beside the driver, as they sit in the app's Resources
 if(TARGET driver-image-decoder)
