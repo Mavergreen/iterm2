@@ -175,8 +175,8 @@ grep -q 'ITERM_COMPAT_ALLOW_SELECTORS' "$REPO_ROOT/cmake/targets/3.0.15.cmake" &
 grep -q 'set(ITERM_COMPAT_ALLOW_SELECTORS "${ITERM_COMPAT_ALLOW_SELECTORS}" CACHE INTERNAL' "$REPO_ROOT/CMakeLists.txt" \
   || fail "compat_allow_selectors_reach_record_build: CMakeLists.txt does not cache them"
 # spec: BUILD.md "Targets" -- a table names every driver its build runs; 3.0.15 runs them all, and 3.2.9 leaves
-#       out url-command and tmux-injection until patches 0008 and 0012 are ported; support-migration is 3.2.9's own
-grep -q '^DRIVERS: smoke;tmux-control-c;scp-failure;restart-for-update;updater-preferences;image-decoder;metal-unavailable;support-directory;support-migration$' "$T/table.txt" \
+#       out url-command until patch 0012 is ported; support-migration is 3.2.9's own
+grep -q '^DRIVERS: smoke;tmux-control-c;scp-failure;restart-for-update;updater-preferences;image-decoder;metal-unavailable;support-directory;support-migration;tmux-injection$' "$T/table.txt" \
   || fail "candidate_table_drivers: $(grep '^DRIVERS' "$T/table.txt")"
 printf 'include("%s")\nmessage("${ITERM_TABLE_DRIVERS}")\n' "$REPO_ROOT/cmake/targets/3.0.15.cmake" > "$T/read-ship-drv.cmake"
 [ "$("$CMAKE" -P "$T/read-ship-drv.cmake" 2>&1)" = "smoke;tmux-control-c;tmux-injection;support-directory;url-command;scp-failure;restart-for-update;updater-preferences;image-decoder" ] \
