@@ -60,6 +60,13 @@ driver `password-manager-auth`). The tab bar comes up on 10.9 and answers as a t
 `tab-bar-accessibility`): making it sends `setAccessibilityLabel:` (10.10) to its overflow button, which
 Recaulk 20261125.1 provides on 10.9.
 
+VoiceOver does not yet read 3.2.9 on 10.9. 10.9's VoiceOver asks through the attribute API
+(`accessibilityAttributeNames`, `accessibilityAttributeValue:`); 3.0.15's terminal and tab bar answer it,
+and 3.2.9's answer only the 10.10 properties. Driver `voiceover` compares against 3.0.15's 37 rows
+(`tests/fixtures/voiceover-3.0.15.tsv`, recorded by the same driver on the 3.0.15 build): 3.2.9 misses 16,
+among them the terminal's AXValue and every text-range query, and the tab bar has no children. It joins
+the table with patch 0024, which calls Recaulk's accessibility bridge for both classes.
+
 Launched on 10.9 (2026-11-24), it loads its main menu and runs startup, then throws on
 `-setAccessibilityLabel:` while opening the first window: it sends four 10.10 accessibility setters unguarded
 (`setAccessibilityLabel:`, `setAccessibilityRole:`, `setAccessibilityChildren:`,
