@@ -6,6 +6,9 @@
 #import "TmuxController.h"
 #import "EquivalenceClassSet.h"
 #import "VT100Token.h"
+#if ITERM_DRIVER_UPSTREAM >= 30200
+#import "iTermInitialDirectory.h"
+#endif
 
 @interface TmuxController (DriverPrivate)
 - (void)listSessionsResponse:(NSString *)result;
@@ -15,6 +18,12 @@
 - (void)saveHiddenWindows;
 - (void)saveAffinities;
 - (void)saveWindowOrigins;
+#if ITERM_DRIVER_UPSTREAM >= 30200
+- (void)getTabColorsResponse:(NSString *)result;
+- (void)getHotkeysResponse:(NSString *)result;
+- (void)sendCommandToSetTabColors;
+- (void)sendCommandToSetHotkeys;
+#endif
 @end
 
 static NSString *hex(NSString *s) {
@@ -73,7 +82,13 @@ DRIVER_MAIN({
         [controller linkWindowId:3 inSessionNumber:7 toSessionNumber:8];
         [controller unlinkWindowWithId:3];
         [controller renameWindowWithId:3 inSessionNumber:@7 toName:@"w"];
+#if ITERM_DRIVER_UPSTREAM >= 30200
+        [controller newWindowInSessionNumber:@7
+                            initialDirectory:[iTermInitialDirectory initialDirectoryFromProfile:controller.profile
+                                                                                    objectType:iTermWindowObject]];
+#else
         [controller newWindowInSessionNumber:@7];
+#endif
         [controller listWindowsInSessionNumber:7 target:session selector:@selector(tmuxSessionsChanged) object:@7];
         [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:2.0]];
 
@@ -154,4 +169,24 @@ DRIVER_MAIN({
     DRIVER_EXPECT([session.written containsObject:@"set -t $7 @origins \"o_\"\r"],
                   "saved options are hex: @origins");
     DRIVER_EXPECT(hostileAbsent, "option values never escape their quotes: a stored value is not written back");
+#if ITERM_DRIVER_UPSTREAM >= 30200
+    // spec: SECURITY.md CVE-2019-9535 -- 3.2.9 also stores hotkeys and tab colors in the server (h_, t_)
+    [controller getTabColorsResponse:@"3=#ff0000"];
+    NSString *plainColor = [[[controller tabColorStringForWindowPane:3] copy] autorelease];
+    [controller getTabColorsResponse:[@"t_" stringByAppendingString:hex(@"3=#ff0000")]];
+    DRIVER_EXPECT([plainColor isEqualToString:@"#ff0000"] &&
+                  [[controller tabColorStringForWindowPane:3] isEqualToString:@"#ff0000"],
+                  "legacy option values are read: @tab_colors, as the encoded form is");
+    [controller getTabColorsResponse:@"3=x\"; run-shell \"touch /tmp/pwned"];
+    [session.written removeAllObjects];
+    [controller sendCommandToSetTabColors];
+    NSString *tabColorsCommand = session.written.lastObject ?: @"";
+    DRIVER_EXPECT([tabColorsCommand hasPrefix:@"set -t $7 @tab_colors \"t_"] &&
+                  [tabColorsCommand rangeOfString:@"run-shell"].location == NSNotFound,
+                  "saved options are hex: @tab_colors, so a stored value never escapes its quotes");
+    [session.written removeAllObjects];
+    [controller sendCommandToSetHotkeys];
+    DRIVER_EXPECT([session.written.lastObject ?: @"" hasPrefix:@"set -t $7 @hotkeys \"h_"],
+                  "saved options are hex: @hotkeys");
+#endif
 })
