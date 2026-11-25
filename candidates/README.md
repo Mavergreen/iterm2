@@ -30,14 +30,17 @@ then measure what it still needs from Mavericks:
 Chosen by the maintainer on 2026-11-22; the research is in `recommendation.md` under
 `.superpowers/research/2026-11-22-upstream-boundary/` (not tracked). Shipping patches 0001, 0007, 0010
 and 0011 apply unchanged; 0002, 0005 and 0009 are upstream's own code by 3.2.9; 0003 and 0004 are ported as
-0018 and 0019; 0006, 0008 and 0012 must be ported again. shipyard's exporter (v1.0.810 and later) lists the Metal shaders as not
+0018 and 0019; 0006 is ported, and 0008 and 0012 must be ported again. Ports keep their 3.0.15 number from 0006 on. shipyard's exporter (v1.0.810 and later) lists the Metal shaders as not
 compiled; the build leaves them out, since 10.9 has no Metal. Patch 0013 makes the legacy renderer always
 draw (`ITERM_NO_METAL`, which the table and the census settings define), and the table leaves out the
 renderer's 37 sources. Patch 0014 includes `<sys/socket.h>` where upstream relied on Clang modules, which
 this build does not enable. Patch 0015 compares against `kIOPSACPowerValue`, which 10.9 defines, where upstream uses `kIOPMACPowerKey`, which it does not. Patch 0016 compiles the touch bar out under `ITERM_NO_TOUCH_BAR`, since 10.9 hardware has none; Recaulk declines to declare it for the same reason. Patch 0017 cancels the CPU profiler's timer with `dispatch_source_cancel`, since 10.9's libdispatch has no `dispatch_cancel`. Patch 0018 is 0003 (no NMSSH; every scp transfer fails with its reason), unchanged in substance. Patch 0019 is 0004 (the family updater instead of Sparkle); 3.2.9's Check for Updates is `checkForUpdatesFromMenu:`, which now launches it, and the table's rows carry 3.0.15's `UPDATER_ID` and product sources, as the census settings carry `UPDATER_ID`. `resources/` holds the candidate's own resources manifests (see BUILD.md "Resources and the bundle"): 3.2.9's release has 36 nibs (35 XIBs and UKCrashReporter's) and the same four-entity model, and its source resources are the app target's, less the XIBs, the asset catalog, `image_decoder.sb` and Sparkle's `dsa_pub.pem`. `rsa_pub.pem` stays: it verifies the Python runtime download, not updates. With them a 3.2.9 configure passes. Patch 0020 compiles LocalAuthentication out under `ITERM_NO_LOCAL_AUTHENTICATION`: 10.9 has no such framework, and upstream already unlocks the password manager without it on systems older than 10.11, as 3.0.15 always did. Patch 0021 gives the help popover 10.9's HUD style: the 10.9 SDK types `NSPopover.appearance` as an `NSPopoverAppearance`, not an `NSAppearance`. With clang22 .28 and Recaulk 20261124.6 (its combined AppKit recipes in place of 13 earlier ones, and the class methods 3.2.9 sends unguarded: `+labelColor`, `+linkColor`, `+graphicsContextWithCGContext:flipped:` and NSTimer's block methods), and the census passing each row's OBJC_WEAK and CXX_STANDARD, the census compiles 481 of 515 files cleanly; the 34 others are the Metal sources the build leaves out. The candidate builds, links and assembles natively, and every Mach-O passes the compat guard (see
 INGREDIENTS.md for its weak classes and allowed selectors; patch 0022 handles the two unguarded uses of 10.10
-classes). Its driver tests pass natively, except the three whose patches (0006, 0008, 0012) are not yet
-ported, which the table leaves out until they are.
+classes). Its driver tests pass natively, except the two whose patches (0008, 0012) are not yet
+ported, which the table leaves out until they are. 0006 also stops 3.2.9's launch-time migration of the
+legacy support directory, which is the same directory under 0006: it would delete one holding only
+`version.txt`, and otherwise stop on an alert to merge the directory with itself (driver
+`support-migration`).
 
 10.9's NSViewController never sends `viewWillAppear`, `viewDidAppear` or `viewDidLayout` (10.10). 3.2.9
 overrides them in four places; each update also runs on its change notification, so on 10.9 what is lost is
