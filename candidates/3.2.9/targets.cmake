@@ -78,7 +78,7 @@ set(ITERM_METADATA_IDS
 set(ITERM_TABLE_DRIVERS smoke tmux-control-c scp-failure restart-for-update
   updater-preferences image-decoder metal-unavailable support-directory
   support-migration tmux-injection url-command nib-load view-appearance
-  password-manager-auth)
+  password-manager-auth tab-bar-accessibility)
 set(ITERM_TARGETS iTerm2 iTerm2Shared iTerm2SharedARC SSKeychain image_decoder)
 set(ITERM_ROW_iTerm2
   KIND executable  EXPORT_PREFIX ITERM2  ARC OFF  PREFIX_HEADER ""
