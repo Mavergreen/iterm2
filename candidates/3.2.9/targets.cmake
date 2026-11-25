@@ -77,7 +77,7 @@ set(ITERM_METADATA_IDS
 # The driver tests this build runs, each tests/drivers/<name>-driver.m (tests/drivers/CMakeLists.txt).
 set(ITERM_TABLE_DRIVERS smoke tmux-control-c scp-failure restart-for-update
   updater-preferences image-decoder metal-unavailable support-directory
-  support-migration tmux-injection url-command)
+  support-migration tmux-injection url-command nib-load)
 set(ITERM_TARGETS iTerm2 iTerm2Shared iTerm2SharedARC SSKeychain image_decoder)
 set(ITERM_ROW_iTerm2
   KIND executable  EXPORT_PREFIX ITERM2  ARC OFF  PREFIX_HEADER ""
