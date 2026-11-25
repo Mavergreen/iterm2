@@ -55,6 +55,11 @@ and the "semantic history disabled" tip. The Keys pane's duplicate-hotkey warnin
 is as in 3.0.15, which has the same `viewDidAppear`; `ProfilePreferencesViewController`'s `viewDidLayout`
 acts only on 10.14. All of it retires when Recaulk's opt-in lifecycle bridge lands.
 
+The password manager unlocks without asking on 10.9, which has no LocalAuthentication (patch 0020,
+driver `password-manager-auth`). The tab bar does not yet come up on 10.9: making it sends
+`setAccessibilityLabel:` (10.10) to its overflow button. Driver `tab-bar-accessibility` shows it and joins
+the table when the Recaulk release with the NSAccessibility setters is pinned.
+
 Launched on 10.9 (2026-11-24), it loads its main menu and runs startup, then throws on
 `-setAccessibilityLabel:` while opening the first window: it sends four 10.10 accessibility setters unguarded
 (`setAccessibilityLabel:`, `setAccessibilityRole:`, `setAccessibilityChildren:`,
