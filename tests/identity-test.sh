@@ -41,7 +41,7 @@ done
 uses=$(grep -rE 'com\.googlecode\.iterm2|net\.sourceforge\.iterm' "$S" --include='*.m' --include='*.h' | sed "s|^$S/||" || :)
 if [ -s "$ALLOWED" ]; then left=$(printf '%s\n' "$uses" | grep -vxF -f "$ALLOWED" || :); else left=$uses; fi
 [ -z "$left" ] || fail "identity: no upstream id stands for this app: $left"
-# 3.0.15 checks in HotkeyWindowController.m; 3.2.9 moved it to iTermPreviousState.m
+# platform: 3.0.15 checks in HotkeyWindowController.m; 3.2.9 moved the check to iTermPreviousState.m
 { grep -q 'objectForKey:@"NSApplicationBundleIdentifier"\] isEqualToString:\[\[NSBundle mainBundle\] bundleIdentifier\]' \
     "$S/HotkeyWindowController.m" 2>/dev/null \
   || grep -q 'bundleIdentifier isEqualToString:\[\[NSBundle mainBundle\] bundleIdentifier\]' "$S/iTermPreviousState.m" 2>/dev/null; } \
