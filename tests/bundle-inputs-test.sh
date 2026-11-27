@@ -162,5 +162,28 @@ if assemble "$T/su/iTerm2.app"; then
 else
   fail "assemble_drops_every_su_key: $(grep -v refused "$T/log" | head -1)"
 fi
+# spec: BUILD.md "Resources and the bundle" -- a Recaulk stand-in dylib the app loads (3.2.9's
+#       libRecaulkAppKit.dylib, @rpath/lib<name>.dylib) is the tenth argument's list, carried in Frameworks;
+#       check-bundle accepts in Frameworks exactly the ones the executable loads
+mkdir -p "$T/si"
+printf 'int cpk(void);\nint main(void) { return cpk(); }\n' > "$T/usecpk.c"
+"$CLANG22" -dynamiclib -install_name @rpath/libRecaulkAppKit.dylib -o "$T/si/libRecaulkAppKit.dylib" "$T/cpk.c"
+"$CLANG22" -o "$T/si/iTerm2" "$T/usecpk.c" "$T/si/libRecaulkAppKit.dylib" -Wl,-rpath,@executable_path/../Frameworks
+if sh "$REPO_ROOT/build/assemble-bundle.sh" "$T/si/iTerm2.app" "$T/src" "$T/compiled" "$T/si/iTerm2" "$T/image_decoder" \
+     "$T/fw/ColorPicker.framework" 3.0.15-mavericks.1 "$T/restart-for-update" "$R" "$T/si/libRecaulkAppKit.dylib" >"$T/log" 2>&1; then
+  S="$T/si/iTerm2.app/Contents"
+  [ "$(ls "$S/Frameworks" | tr '\n' ' ')" = 'ColorPicker.framework libRecaulkAppKit.dylib ' ] \
+    || fail "assemble_carries_stand_ins: Frameworks is $(ls "$S/Frameworks" | tr '\n' ' ')"
+  cp -R "$T/si/iTerm2.app" "$T/si/missing.app" && rm -f "$T/si/missing.app/Contents/Frameworks/libRecaulkAppKit.dylib"
+  check "$T/si/missing.app" && fail "check_stand_ins: a bundle without the libRecaulkAppKit.dylib its executable loads passed"
+  logged 'libRecaulkAppKit.dylib' || fail "check_stand_ins: the refusal does not name libRecaulkAppKit.dylib"
+else
+  cat "$T/log" >&2; fail "assemble_carries_stand_ins: assemble-bundle.sh refused a stand-in dylib"
+fi
+if [ -d "$T/good/iTerm2.app" ]; then
+  cp -R "$T/good/iTerm2.app" "$T/si/extra.app" && cp "$T/si/libRecaulkAppKit.dylib" "$T/si/extra.app/Contents/Frameworks/"
+  check "$T/si/extra.app" && fail "check_stand_ins: a dylib in Frameworks that the executable does not load passed"
+fi
+
 [ "$fails" -eq 0 ] || { echo "bundle-inputs-test: $fails failure(s)" >&2; exit 1; }
 echo "bundle-inputs-test: OK"

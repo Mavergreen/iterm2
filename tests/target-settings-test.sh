@@ -154,11 +154,16 @@ grep -q '^LANGUAGES: C;OBJC;CXX;OBJCXX$' "$T/table.txt" || fail "candidate_table
 # spec: BUILD.md "Targets" -- the table names the targets that include ColorPicker's headers and link it:
 #       3.2.9's ARC library includes them too
 # spec: INGREDIENTS.md "Deviations" -- 3.2.9 sends to these 10.10 classes only behind a guard (or, for
-#       NSAccessibilityElement and the Open Quickly view, patch 0022), so the app links them weakly
-for c in NSTitlebarAccessoryViewController NSVisualEffectView NSAccessibilityElement WKWebView WKWebViewConfiguration WKWebsiteDataStore WKUserContentController WKProcessPool WKPreferences; do
+#       the Open Quickly view, patch 0022), so the app links them weakly
+for c in NSTitlebarAccessoryViewController NSVisualEffectView WKWebView WKWebViewConfiguration WKWebsiteDataStore WKUserContentController WKProcessPool WKPreferences; do
   grep -q "^iTerm2: .*WEAK_CLASSES;\([A-Za-z]*;\)*$c\(;\|\$\)" "$T/table.txt" || fail "candidate_weak_classes: iTerm2 does not weak-link $c"
   grep -q -- "- \*\*A weak reference to a post-10.9 class.\*\*.*$c" "$REPO_ROOT/INGREDIENTS.md" || fail "candidate_weak_classes_declared: INGREDIENTS.md does not name $c"
 done
+# spec: INGREDIENTS.md "Deviations" -- the tab bar's elements are Recaulk's RecaulkAccessibilityElement
+#       (patch 0024), from the stand-in dylib the app links and carries, not a weak NSAccessibilityElement
+grep -q '^iTerm2: .*WEAK_CLASSES;\([A-Za-z]*;\)*NSAccessibilityElement\(;\|$\)' "$T/table.txt" \
+  && fail "candidate_stand_ins: iTerm2 still weak-links NSAccessibilityElement"
+grep -q '^iTerm2: .*STAND_INS;RecaulkAppKit\(;\|$\)' "$T/table.txt" || fail "candidate_stand_ins: iTerm2 does not link Recaulk's RecaulkAppKit stand-in"
 # spec: BUILD.md "Targets" -- the app links Recaulk's Objective-C providers (the 10.9 implementations of the
 #       methods its recipes declare); 3.0.15's app links none, so its binary is unchanged
 grep -q '^iTerm2: .*OBJC_PROVIDERS;ALL' "$T/table.txt" || fail "candidate_links_objc_providers: iTerm2 links no providers"
@@ -176,7 +181,7 @@ grep -q 'set(ITERM_COMPAT_ALLOW_SELECTORS "${ITERM_COMPAT_ALLOW_SELECTORS}" CACH
   || fail "compat_allow_selectors_reach_record_build: CMakeLists.txt does not cache them"
 # spec: BUILD.md "Targets" -- a table names every driver its build runs; 3.0.15 runs them all, and so does
 #       3.2.9, which adds support-migration
-grep -q '^DRIVERS: smoke;tmux-control-c;scp-failure;restart-for-update;updater-preferences;image-decoder;metal-unavailable;support-directory;support-migration;tmux-injection;url-command;nib-load;view-appearance;password-manager-auth;tab-bar-accessibility$' "$T/table.txt" \
+grep -q '^DRIVERS: smoke;tmux-control-c;scp-failure;restart-for-update;updater-preferences;image-decoder;metal-unavailable;support-directory;support-migration;tmux-injection;url-command;nib-load;view-appearance;password-manager-auth;tab-bar-accessibility;voiceover$' "$T/table.txt" \
   || fail "candidate_table_drivers: $(grep '^DRIVERS' "$T/table.txt")"
 printf 'include("%s")\nmessage("${ITERM_TABLE_DRIVERS}")\n' "$REPO_ROOT/cmake/targets/3.0.15.cmake" > "$T/read-ship-drv.cmake"
 [ "$("$CMAKE" -P "$T/read-ship-drv.cmake" 2>&1)" = "smoke;tmux-control-c;tmux-injection;support-directory;url-command;scp-failure;restart-for-update;updater-preferences;image-decoder" ] \

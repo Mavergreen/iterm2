@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: macOS-only -- makes the icon with iconutil and edits Info.plist with plutil (both on 10.9).
-#   usage: assemble-bundle.sh OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER RESOURCES_DIR
+#   usage: assemble-bundle.sh OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER RESOURCES_DIR [STAND_INS]
 #          Assembles iTerm2.app at OUT_APP (which must not exist) from explicit inputs only:
 #            - APP_EXE as Contents/MacOS/iTerm2, RESTART_HELPER as Contents/MacOS/restart-for-update (the
 #              family updater's post-update helper), and IMAGE_DECODER as Contents/Resources/image_decoder
@@ -11,14 +11,16 @@
 #            - Contents/Resources/iTerm2.icns, made by iconutil from Media.xcassets/AppIcon.appiconset;
 #              a catalog holding anything else is refused, never dropped (no actool here);
 #            - COLORPICKER_FRAMEWORK (the rebuilt one) as Contents/Frameworks/ColorPicker.framework;
+#            - each of STAND_INS (colon-separated: the Recaulk stand-in dylibs APP_EXE loads, each
+#              @rpath/lib<name>.dylib) in Contents/Frameworks, 0755;
 #            - Info.plist: upstream's plists/iTerm2.plist with the Mavergreen identity, VERSION
 #              (<upstream>-mavericks.N) and its comparison key, the 10.9 floor, and no SU* key; PkgInfo.
 #          It is built beside OUT_APP, checked with build/check-bundle.sh, and only then renamed into place.
 # spec: BUILD.md "Resources and the bundle".
 set -eu
 REPO_ROOT=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
-[ "$#" -eq 9 ] || { echo 'usage: assemble-bundle.sh OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER RESOURCES_DIR' >&2; exit 2; }
-OUT=$1; SRC=$2; COMPILED=$3; EXE=$4; DECODER=$5; FW=$6; VERSION=$7; HELPER=$8; RES=$9
+[ "$#" -eq 9 ] || [ "$#" -eq 10 ] || { echo 'usage: assemble-bundle.sh OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER RESOURCES_DIR [STAND_INS]' >&2; exit 2; }
+OUT=$1; SRC=$2; COMPILED=$3; EXE=$4; DECODER=$5; FW=$6; VERSION=$7; HELPER=$8; RES=$9; STAND_INS=${10:-}
 die() { echo "assemble-bundle: $*" >&2; exit 1; }
 [ ! -e "$OUT" ] && [ ! -L "$OUT" ] || die "$OUT already exists"
 printf '%s\n' "$VERSION" | grep -Eqx '[0-9]+(\.[0-9]+)*-mavericks\.[1-9][0-9]*' || die "VERSION '$VERSION' is not <upstream>-mavericks.N"
@@ -48,6 +50,12 @@ sh "$REPO_ROOT/build/make-icns.sh" "$SRC" "$A/Resources/iTerm2.icns" || die "no 
 #       AppIcon, which this bundle carries as AppIcon.icns, upstream's own icon again
 cp "$A/Resources/iTerm2.icns" "$A/Resources/AppIcon.icns"
 cp -R "$FW" "$A/Frameworks/ColorPicker.framework"
+old_ifs=$IFS; IFS=:
+for lib in $STAND_INS; do
+  case "$(basename "$lib")" in (lib*.dylib) ;; (*) die "stand-in $lib is not a lib<name>.dylib" ;; esac
+  cp "$lib" "$A/Frameworks/" && chmod 755 "$A/Frameworks/$(basename "$lib")" || die "stand-in $lib did not copy"
+done
+IFS=$old_ifs
 chmod -R u+w,go-w "$A"
 find "$A/Resources" -type f ! -name image_decoder -exec chmod 644 {} +
 

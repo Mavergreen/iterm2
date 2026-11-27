@@ -8,7 +8,8 @@
 #          Info.plist with the Mavergreen identity, the 10.9 floor, a -mavericks.N version and its
 #          dotted comparison key, upstream's nib/class/scripting fields, and no SU* key; PkgInfo; no
 #          executable or Mach-O but MacOS/iTerm2, MacOS/restart-for-update, Resources/image_decoder and the
-#          rebuilt ColorPicker
+#          rebuilt ColorPicker and the Recaulk stand-in dylibs MacOS/iTerm2 loads (@rpath/lib<name>.dylib,
+#          each in Frameworks, and nothing else there)
 #          (never the prebuilt one in SOURCE_DIR); no Growl, NMSSH or Sparkle file or load command.
 #          OTOOL and NM name the readers (default: clang22's llvm-otool and llvm-nm); a read that fails
 #          refuses the bundle, and so does an undefined Growl, NMSSH, libssh2 or SU* class symbol.
@@ -38,8 +39,11 @@ done
 
 [ "$(ls "$C/MacOS" 2>/dev/null | tr '\n' ' ')" = 'iTerm2 restart-for-update ' ] \
   || bad "Contents/MacOS is not exactly iTerm2 and restart-for-update: $(ls "$C/MacOS" 2>/dev/null | tr '\n' ' ')"
-[ "$(ls "$C/Frameworks" 2>/dev/null)" = ColorPicker.framework ] \
-  || bad "Contents/Frameworks is not exactly ColorPicker.framework: $(ls "$C/Frameworks" 2>/dev/null | tr '\n' ' ')"
+# spec: BUILD.md "Resources and the bundle" -- Frameworks holds ColorPicker and the stand-ins the app loads
+stand_ins=$("$OTOOL" -L "$C/MacOS/iTerm2" 2>/dev/null | sed -n 's:^[[:space:]]*@rpath/\(lib[^/ ]*\.dylib\) .*:\1:p' | sort -u)
+want=$(printf '%s\n' ColorPicker.framework $stand_ins | sort | tr '\n' ' ')
+[ "$(ls "$C/Frameworks" 2>/dev/null | sort | tr '\n' ' ')" = "$want" ] \
+  || bad "Contents/Frameworks is not exactly $want(ColorPicker and the stand-ins MacOS/iTerm2 loads): $(ls "$C/Frameworks" 2>/dev/null | tr '\n' ' ')"
 cp_bin="$C/Frameworks/ColorPicker.framework/Versions/A/ColorPicker"
 [ -f "$cp_bin" ] || bad "no rebuilt ColorPicker binary"
 if [ -f "$cp_bin" ] && cmp -s "$cp_bin" "$SRC/ColorPicker/ColorPicker.framework/Versions/A/ColorPicker"; then
@@ -84,11 +88,10 @@ dropped=$(cd "$APP" && find . | grep -iE 'growl|sparkle|nmssh|libssh2|dsa_pub|\.
 macho=$(cd "$APP" && find . -type f | while IFS= read -r f; do
   case "$(file -b "$f")" in (*Mach-O*) echo "$f" ;; (*) [ -x "$f" ] && echo "$f" ;; esac
 done | sort)
-allowed='./Contents/Frameworks/ColorPicker.framework/Versions/A/ColorPicker
-./Contents/MacOS/iTerm2
-./Contents/MacOS/restart-for-update
-./Contents/Resources/image_decoder'
-[ "$macho" = "$allowed" ] || bad "executables and Mach-O files are not exactly the four allowed: $(echo $macho)"
+allowed=$( { printf '%s\n' ./Contents/Frameworks/ColorPicker.framework/Versions/A/ColorPicker ./Contents/MacOS/iTerm2 \
+  ./Contents/MacOS/restart-for-update ./Contents/Resources/image_decoder
+  for l in $stand_ins; do echo "./Contents/Frameworks/$l"; done; } | sort)
+[ "$macho" = "$allowed" ] || bad "executables and Mach-O files are not exactly the allowed ones: $(echo $macho)"
 for f in $macho; do
   case "$f" in ./*) ;; *) continue ;; esac
   if ! "$OTOOL" -L "$APP/$f" > "$APP.otool.$$" 2>/dev/null || ! grep -qF "$APP/$f" "$APP.otool.$$"; then

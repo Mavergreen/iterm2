@@ -1,0 +1,127 @@
+VoiceOver reads the terminal and the tab bar on Mavericks, as in 3.0.15.
+
+10.9's VoiceOver asks through the attribute API (accessibilityAttributeNames,
+accessibilityAttributeValue:, and the parameterized ones). 3.0.15's PTYTextView
+and PSMTabBarControl implement it; 3.2.9's implement only the 10.10
+accessibility properties, which 10.9's AppKit never consults. Before any
+window, iTermBridgeAccessibility() has Recaulk's bridge answer the attribute
+API for those two classes from their properties.
+
+PSMTabBarControl answers accessibilityValue with the selected tab's
+element, as 3.0.15's AXValue did; upstream dropped it with the move to
+the 10.10 properties, on every macOS.
+
+PSMTabBarCell's tab and close-button elements derive from Recaulk's
+RecaulkAccessibilityElement, not NSAccessibilityElement, which 10.9 lacks:
+on 10.10 and later Recaulk re-parents it onto AppKit's class, and on 10.9
+it stands in, so the tab bar has its three titled tabs on every macOS.
+Recaulk installs no header for it yet; PSMTabBarCell.h declares what it sends.
+
+--- a/sources/iTermApplicationDelegate.h
++++ b/sources/iTermApplicationDelegate.h
+@@ -45,6 +45,10 @@
+ extern NSString *const iTermApplicationWillTerminate;
+ extern NSString *const iTermDidToggleSecureInputNotification;
+ 
++// Makes the terminal and the tab bar answer 10.9's accessibility attribute API (VoiceOver on 10.9 asks through
++// it) from their 10.10 accessibility properties. Called once, before any window.
++void iTermBridgeAccessibility(void);
++
+ @interface iTermApplicationDelegate : NSObject<iTermApplicationDelegate>
+ 
+ @property(nonatomic, readonly) BOOL workspaceSessionActive;
+--- a/sources/iTermApplicationDelegate.m
++++ b/sources/iTermApplicationDelegate.m
+@@ -1017,7 +1017,20 @@
+     }
+ }
+ 
++// platform: Recaulk's bridge, in librecaulk-objc.a; it answers the attribute API from the 10.10 properties
++// a class implements, and does nothing on 10.10 and later, where AppKit does that itself
++void recaulk_accessibility_bridge(Class cls);
++
++void iTermBridgeAccessibility(void) {
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{
++        recaulk_accessibility_bridge(objc_getClass("PTYTextView"));
++        recaulk_accessibility_bridge(objc_getClass("PSMTabBarControl"));
++    });
++}
++
+ - (void)applicationWillFinishLaunching:(NSNotification *)aNotification {
++    iTermBridgeAccessibility();
+     [iTermMenuBarObserver sharedInstance];
+     // Cleanly crash on uncaught exceptions, such as during actions.
+     [[NSUserDefaults standardUserDefaults] registerDefaults:@{ @"NSApplicationCrashOnExceptions": @YES }];
+--- a/ThirdParty/PSMTabBarControl/source/PSMTabBarCell.h
++++ b/ThirdParty/PSMTabBarControl/source/PSMTabBarCell.h
+@@ -13,6 +13,19 @@
+ @class PSMTabBarControl;
+ @protocol PSMTabStyle;
+ 
++// Recaulk's NSAccessibilityElement (libRecaulkAppKit.dylib, which the app carries): on 10.10 and later
++// it is AppKit's own class; on 10.9, which has none, it stands in. Recaulk installs no header for it yet,
++// so the methods this control sends are declared here.
++@interface RecaulkAccessibilityElement : NSObject <NSAccessibilityElement>
+++ (id)accessibilityElementWithRole:(NSString *)role frame:(NSRect)frame label:(NSString *)label parent:(id)parent;
++- (void)accessibilityAddChildElement:(RecaulkAccessibilityElement *)childElement;
++@property NSRect accessibilityFrameInParentSpace;
++@property (copy) NSString *accessibilityLabel;
++@property (copy) NSString *accessibilityRole;
++@property (copy) NSArray *accessibilityChildren;
++@end
++
++
+ @protocol PSMTabBarControlProtocol <NSObject>
+ - (void)tabClick:(id)sender;
+ - (void)closeTabClick:(id)sender;
+@@ -51,7 +64,7 @@
+ @property(nonatomic, readonly) float desiredWidthOfCell;
+ @property(nonatomic, readonly) id<PSMTabStyle> style;
+ @property(nonatomic, assign) NSLineBreakMode truncationStyle;  // How to truncate title.
+-@property(nonatomic, readonly) NSAccessibilityElement *element;
++@property(nonatomic, readonly) RecaulkAccessibilityElement *element;
+ 
+ // creation/destruction
+ - (id)initWithControlView:(PSMTabBarControl *)controlView;
+--- a/ThirdParty/PSMTabBarControl/source/PSMTabBarCell.m
++++ b/ThirdParty/PSMTabBarControl/source/PSMTabBarCell.m
+@@ -26,7 +26,7 @@
+     return NSZeroRect;
+ }
+ 
+-@interface PSMTabAccessibilityElementPrototype : NSAccessibilityElement
++@interface PSMTabAccessibilityElementPrototype : RecaulkAccessibilityElement
+ @property(nonatomic, assign) PSMTabBarCell *cell;
+ - (instancetype)initWithCell:(PSMTabBarCell *)cell role:(NSString *)role;
+ @end
+@@ -174,7 +174,7 @@
+     PSMWeakTimer *_delayedStringValueTimer;  // For bug 3957
+     BOOL _hasIcon;
+     BOOL _highlighted;
+-    NSAccessibilityElement *_element;
++    RecaulkAccessibilityElement *_element;
+ }
+ 
+ #pragma mark - Creation/Destruction
+--- a/ThirdParty/PSMTabBarControl/source/PSMTabBarControl.m
++++ b/ThirdParty/PSMTabBarControl/source/PSMTabBarControl.m
+@@ -2054,6 +2054,18 @@
+     return tabElements;
+ }
+ 
++// The selected tab, as 3.0.15's AXValue answered (3.2.9 dropped it on every macOS); VoiceOver reads it
++// as the tab group's value.
++- (id)accessibilityValue {
++    NSTabViewItem *selected = [_tabView selectedTabViewItem];
++    for (PSMTabBarCell *cell in _cells) {
++        if ([cell representedObject] == selected) {
++            return cell.element;
++        }
++    }
++    return nil;
++}
++
+ - (id)accessibilityHitTest:(NSPoint)point {
+     for (id child in self.accessibilityChildren) {
+         if (NSPointInRect(point, [child accessibilityFrame])) {

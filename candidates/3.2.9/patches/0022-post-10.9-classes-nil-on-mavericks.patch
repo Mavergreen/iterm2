@@ -1,10 +1,8 @@
-Post-10.9 view and accessibility classes are nil on 10.9.
+NSVisualEffectView is nil on 10.9.
 
-NSVisualEffectView and NSAccessibilityElement are 10.10, and the candidate links them weakly,
-so on 10.9 a class that subclasses one is nil, and so is any instance of it. The Open
-Quickly window adds its effect view only when there is one, and the tab bar leaves out a
-cell's accessibility element when there is none: an accessibility hit test on 10.9 would
-otherwise add nil to an array and throw.
+NSVisualEffectView is 10.10, and the candidate links it weakly, so on 10.9 a class that
+subclasses it is nil, and so is any instance of it. The Open Quickly window adds its effect
+view only when there is one.
 
 --- a/sources/iTermOpenQuicklyView.m
 +++ b/sources/iTermOpenQuicklyView.m
@@ -20,29 +18,3 @@ otherwise add nil to an array and throw.
  
      // Even though this is set in IB, we have to set it manually.
      self.autoresizesSubviews = NO;
---- a/ThirdParty/PSMTabBarControl/source/PSMTabBarControl.m
-+++ b/ThirdParty/PSMTabBarControl/source/PSMTabBarControl.m
-@@ -2035,7 +2035,10 @@
- - (NSArray*)accessibilityChildren {
-     NSMutableArray *childElements = [NSMutableArray array];
-     for (PSMTabBarCell *cell in [_cells objectsAtIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, [self numberOfVisibleTabs])]]) {
--        [childElements addObject:cell.element];
-+        // platform: NSAccessibilityElement is 10.10; on 10.9 a cell has no element.
-+        if (cell.element) {
-+            [childElements addObject:cell.element];
-+        }
-     }
-     if (![_overflowPopUpButton isHidden]) {
-         [childElements addObject:_overflowPopUpButton];
-@@ -2049,7 +2052,10 @@
- - (NSArray*)accessibilityTabs {
-     NSMutableArray *tabElements = [NSMutableArray array];
-     for (PSMTabBarCell *cell in _cells) {
--        [tabElements addObject:cell.element];
-+        // platform: NSAccessibilityElement is 10.10; on 10.9 a cell has no element.
-+        if (cell.element) {
-+            [tabElements addObject:cell.element];
-+        }
-     }
-     return tabElements;
- }

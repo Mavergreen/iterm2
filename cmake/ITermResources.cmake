@@ -6,8 +6,9 @@
 #   members of the pinned release ZIP (the nibs and the compiled Core Data model), checking the
 #   archive's SHA-256, each member's size and SHA-256, and that the release's Info.plist says
 #   UPSTREAM_VERSION. The target iTerm2-app (ALL) then rebuilds <build>/iTerm2.app from scratch with
-#   build/assemble-bundle.sh, from iTerm2, image_decoder, the rebuilt ColorPicker and the listed
-#   source resources, and refuses it unless build/check-bundle.sh passes.
+#   build/assemble-bundle.sh, from iTerm2, image_decoder, the rebuilt ColorPicker, the iTerm2 row's
+#   STAND_INS (the build directory's copies, cmake/ITermTargets.cmake) and the listed source resources,
+#   and refuses it unless build/check-bundle.sh passes.
 #
 # spec: BUILD.md "Resources and the bundle" -- MEMBER_PREFIX iTerm.app/Contents/Resources/, VERSION_MEMBER
 #       iTerm.app/Contents/Info.plist, EXPECT_VERSION the upstream version.
@@ -29,11 +30,17 @@ function(iterm_add_bundle)
     HOST_COMPILER "${A_HOST_COMPILER}"
     OUTPUT_DIR "${A_OUTPUT_DIR}")
   set(app "${CMAKE_BINARY_DIR}/iTerm2.app")
+  cmake_parse_arguments(R "" "${_ITERM_ROW_ONE}" "${_ITERM_ROW_MANY}" ${ITERM_ROW_iTerm2})
+  set(stand_ins "")
+  foreach(s IN LISTS R_STAND_INS)
+    list(APPEND stand_ins "${CMAKE_BINARY_DIR}/lib${s}.dylib")
+  endforeach()
+  string(REPLACE ";" ":" stand_ins "${stand_ins}")
   add_custom_target(iTerm2-app ALL
     COMMAND "${CMAKE_COMMAND}" -E rm -rf "${app}"
     COMMAND sh "${repo}/build/assemble-bundle.sh" "${app}" "${A_SOURCE_DIR}" "${compiled}"
             "$<TARGET_FILE:iTerm2>" "$<TARGET_FILE:image_decoder>" "$<TARGET_BUNDLE_DIR:ColorPicker>" "${A_VERSION}"
-            "$<TARGET_FILE:restart-for-update>" "${A_RESOURCES_DIR}"
+            "$<TARGET_FILE:restart-for-update>" "${A_RESOURCES_DIR}" "${stand_ins}"
     DEPENDS iTerm2 image_decoder ColorPicker restart-for-update
     COMMENT "Assembling and checking iTerm2.app"
     VERBATIM)
