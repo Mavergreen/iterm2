@@ -4,6 +4,8 @@
 #       writable state: its support directory follows its own CFBundleName, never the executable name
 #       both apps have or upstream's literal "iTerm" directory (whose AutoLaunch script runs at every
 #       launch), and no upstream bundle id stands for this app.
+# usage: identity-test.sh [CANDIDATE_DIR] -- the shipping pins and patches/, or a candidate's (candidates/<version>),
+#        each with its own allowlist (tests/identity-allowed.txt, or CANDIDATE_DIR/identity-allowed.txt)
 set -eu
 REPO_ROOT=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d "${TMPDIR:-/tmp}/iterm-identity-test.XXXXXX")
@@ -11,11 +13,15 @@ trap 'rm -rf "$T"' EXIT
 fails=0
 fail() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
 . "$REPO_ROOT/build/msc.sh"
-v() { sed -n "s/^$1=//p" "$REPO_ROOT/components/iterm2/version"; }
+PINS=$REPO_ROOT; PATCHES=$REPO_ROOT/patches; ALLOWED=$REPO_ROOT/tests/identity-allowed.txt
+if [ "$#" -eq 1 ]; then
+  PINS=$(CDPATH= cd "$1" && pwd); PATCHES=$PINS/patches; ALLOWED=$PINS/identity-allowed.txt
+fi
+v() { sed -n "s/^$1=//p" "$PINS/components/iterm2/version"; }
 sh "$SHIPYARD_SCRIPTS/fetch_pinned_source.sh" "$(v REPO)" "$(v DIGEST)" "$(v SHA256)" "$T/src" 2>/dev/null \
   || { echo "identity-test: the pinned source did not fetch" >&2; exit 1; }
-sh "$SHIPYARD_SCRIPTS/apply_patches.sh" "$T/src" "$REPO_ROOT/patches" >/dev/null 2>&1 \
-  || { echo "identity-test: patches/ does not apply" >&2; exit 1; }
+sh "$SHIPYARD_SCRIPTS/apply_patches.sh" "$T/src" "$PATCHES" >/dev/null 2>&1 \
+  || { echo "identity-test: $PATCHES does not apply" >&2; exit 1; }
 S="$T/src/sources"
 
 method() { # FILE SELECTOR-LINE -- the body of the method whose declaration line starts with SELECTOR-LINE
@@ -30,18 +36,16 @@ done
 
 # spec: BUILD.md "Identity and coexistence" -- each allowed use is pinned by file and exact line, so a
 #       new use in an allowlisted file still fails
-cat > "$T/allowed" <<'ALLOWED'
-AppleScriptTest.m:static NSString *const kTestBundleId = @"com.googlecode.iterm2.applescript";
-SCPFile.m:static NSString *const kSCPFileErrorDomain = @"com.googlecode.iterm2.SCPFile";
-TerminalFile.m:    return [NSError errorWithDomain:@"com.googlecode.iterm2.TerminalFile"
-iTermApplicationDelegate.m: *    open file "/com.googlecode.iterm2/commandmode"
-iTermRemotePreferences.m:            @"copy ~/Library/Preferences/com.googlecode.iterm2.plist to "
-ALLOWED
-left=$(grep -rE 'com\.googlecode\.iterm2|net\.sourceforge\.iterm' "$S" --include='*.m' --include='*.h' \
-         | sed "s|^$S/||" | grep -vxF -f "$T/allowed" || :)
+[ -f "$ALLOWED" ] || { echo "identity-test: no allowlist $ALLOWED" >&2; exit 1; }
+# platform: BSD grep's -f with an empty file matches every line, so an empty allowlist allows nothing explicitly
+uses=$(grep -rE 'com\.googlecode\.iterm2|net\.sourceforge\.iterm' "$S" --include='*.m' --include='*.h' | sed "s|^$S/||" || :)
+if [ -s "$ALLOWED" ]; then left=$(printf '%s\n' "$uses" | grep -vxF -f "$ALLOWED" || :); else left=$uses; fi
 [ -z "$left" ] || fail "identity: no upstream id stands for this app: $left"
-grep -q 'objectForKey:@"NSApplicationBundleIdentifier"\] isEqualToString:\[\[NSBundle mainBundle\] bundleIdentifier\]' \
-  "$S/HotkeyWindowController.m" || fail "identity: no upstream id stands for this app (the hotkey window's own-app check)"
+# 3.0.15 checks in HotkeyWindowController.m; 3.2.9 moved it to iTermPreviousState.m
+{ grep -q 'objectForKey:@"NSApplicationBundleIdentifier"\] isEqualToString:\[\[NSBundle mainBundle\] bundleIdentifier\]' \
+    "$S/HotkeyWindowController.m" 2>/dev/null \
+  || grep -q 'bundleIdentifier isEqualToString:\[\[NSBundle mainBundle\] bundleIdentifier\]' "$S/iTermPreviousState.m" 2>/dev/null; } \
+  || fail "identity: no upstream id stands for this app (the hotkey window's own-app check)"
 grep -q 'handlerId isEqualToString:\[\[NSBundle mainBundle\] bundleIdentifier\]' "$S/iTermLaunchServices.m" \
   || fail "identity: no upstream id stands for this app (the URL handler's own-app check)"
 
@@ -52,8 +56,19 @@ grep -q '^const char \*iTermFileDescriptorSocketNamePrefix = "Mavericks-iTerm2\.
 
 # spec: BUILD.md "Identity and coexistence" -- with both directories the same, legacy notes exist only
 #       where the new ones are, so the migration must move them only when the new file is absent
-grep -q '\[fileManager fileExistsAtPath:\[self legacyFilename\]\] && !\[fileManager fileExistsAtPath:\[self filename\]\]' "$S/ToolNotes.m" \
-  || fail "identity: notes survive when the directories coincide"
+#       (3.2.9 has no legacy notes migration, so nothing to guard)
+if grep -q legacyFilename "$S/ToolNotes.m"; then
+  grep -q '\[fileManager fileExistsAtPath:\[self legacyFilename\]\] && !\[fileManager fileExistsAtPath:\[self filename\]\]' "$S/ToolNotes.m" \
+    || fail "identity: notes survive when the directories coincide"
+fi
 
+# spec: candidates/README.md -- a candidate is held to the same identity as what ships: with no argument,
+#       each candidates/<version>/ is checked too
+if [ "$#" -eq 0 ]; then
+  for c in "$REPO_ROOT"/candidates/*/; do
+    [ -d "$c" ] || continue
+    sh "$0" "$c" > "$T/candidate.log" 2>&1 || { cat "$T/candidate.log" >&2; fail "identity: candidate $(basename "$c")"; }
+  done
+fi
 [ "$fails" -eq 0 ] || { echo "identity-test: $fails failure(s)" >&2; exit 1; }
 echo "identity-test: OK"

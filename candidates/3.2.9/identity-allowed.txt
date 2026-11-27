@@ -1,0 +1,6 @@
+AppleScriptTest.m:static NSString *const kTestBundleId = @"com.googlecode.iterm2.applescript";
+iTermApplicationDelegate.m: *    open file "/com.googlecode.iterm2/commandmode"
+iTermRemotePreferences.m:            @"copy ~/Library/Preferences/com.googlecode.iterm2.plist to "
+NSData+iTerm.m:            *error = [NSError errorWithDomain:@"com.googlecode.iterm2" code:1 userInfo:@{ @"errorMessage": errorString }];
+SCPFile.m:static NSString *const kSCPFileErrorDomain = @"com.googlecode.iterm2.SCPFile";
+TerminalFile.m:    return [NSError errorWithDomain:@"com.googlecode.iterm2.TerminalFile"
