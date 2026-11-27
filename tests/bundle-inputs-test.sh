@@ -180,6 +180,19 @@ if sh "$REPO_ROOT/build/assemble-bundle.sh" "$T/si/iTerm2.app" "$T/src" "$T/comp
 else
   cat "$T/log" >&2; fail "assemble_carries_stand_ins: assemble-bundle.sh refused a stand-in dylib"
 fi
+# spec: BUILD.md "Resources and the bundle" -- a bundled library loads only the system's libraries and the
+#       bundle's own: one that loads a build host's path launches there and nowhere else
+mkdir -p "$T/si/dep"
+printf 'int dep(void) { return 2; }\n' > "$T/si/dep/dep.c"
+printf 'int dep(void);\nint cpk(void) { return dep(); }\n' > "$T/si/dep/usedep.c"
+"$CLANG22" -dynamiclib -install_name "$T/si/dep/libDep.dylib" -o "$T/si/dep/libDep.dylib" "$T/si/dep/dep.c"
+"$CLANG22" -dynamiclib -install_name @rpath/libRecaulkAppKit.dylib -o "$T/si/dep/libRecaulkAppKit.dylib" "$T/si/dep/usedep.c" "$T/si/dep/libDep.dylib"
+if sh "$REPO_ROOT/build/assemble-bundle.sh" "$T/si/hostpath.app" "$T/src" "$T/compiled" "$T/si/iTerm2" "$T/image_decoder" \
+     "$T/fw/ColorPicker.framework" 3.0.15-mavericks.1 "$T/restart-for-update" "$R" "$T/si/dep/libRecaulkAppKit.dylib" >"$T/log" 2>&1; then
+  fail "check_load_paths: a bundled library that loads $T/si/dep/libDep.dylib passed"
+else
+  logged 'libDep.dylib' || fail "check_load_paths: the refusal does not name libDep.dylib"
+fi
 if [ -d "$T/good/iTerm2.app" ]; then
   cp -R "$T/good/iTerm2.app" "$T/si/extra.app" && cp "$T/si/libRecaulkAppKit.dylib" "$T/si/extra.app/Contents/Frameworks/"
   check "$T/si/extra.app" && fail "check_stand_ins: a dylib in Frameworks that the executable does not load passed"
