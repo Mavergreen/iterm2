@@ -10,7 +10,8 @@
 #          executable or Mach-O but MacOS/iTerm2, MacOS/restart-for-update, Resources/image_decoder and the
 #          rebuilt ColorPicker and the Recaulk stand-in dylibs MacOS/iTerm2 loads (@rpath/lib<name>.dylib,
 #          each in Frameworks, and nothing else there)
-#          (never the prebuilt one in SOURCE_DIR); no Growl, NMSSH or Sparkle file or load command.
+#          (never the prebuilt one in SOURCE_DIR); no Growl, NMSSH or Sparkle file or load command, and no
+#          load command outside /usr/lib, /System/Library and the bundle.
 #          OTOOL and NM name the readers (default: clang22's llvm-otool and llvm-nm); a read that fails
 #          refuses the bundle, and so does an undefined Growl, NMSSH, libssh2 or SU* class symbol.
 # spec: BUILD.md "Resources and the bundle".
@@ -98,6 +99,11 @@ for f in $macho; do
     echo "$OTOOL could not read the load commands of $f"
   else
     grep -iE 'growl|sparkle|nmssh|libssh2' "$APP.otool.$$" | while IFS= read -r l; do echo "$f loads $l"; done
+    # spec: BUILD.md "Resources and the bundle" -- a Mach-O loads only the system's libraries and the bundle's
+    #       own: an absolute path elsewhere names the build host, where it launches and nowhere else
+    tail -n +2 "$APP.otool.$$" | sed -n 's:^[[:space:]]*\([^ ]*\) (.*:\1:p' \
+      | grep -vE '^(/usr/lib/|/System/Library/|@rpath/|@executable_path/|@loader_path/)' \
+      | while IFS= read -r l; do echo "$f loads $l, outside the system and the bundle"; done
   fi
   # spec: BUILD.md "Resources and the bundle" -- every run-path search stays inside the bundle: an absolute
   #       LC_RPATH names a directory of the build host that dyld would search on the user's Mac
