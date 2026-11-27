@@ -73,9 +73,24 @@ upstream dropped.
 Nobody has listened yet: the maintainer deferred the on-screen VoiceOver check (2026-11-27) to plan 3, once
 candidate builds have their own bundle identity, so the drivers are the evidence until then.
 
-Launched on 10.9 (2026-11-24), it loads its main menu and runs startup, then throws on
-`-setAccessibilityLabel:` while opening the first window: it sends four 10.10 accessibility setters unguarded
-(`setAccessibilityLabel:`, `setAccessibilityRole:`, `setAccessibilityChildren:`,
-`setAccessibilitySelectedTextRange:`). Recaulk is providing them on NSView and NSCell. With them stubbed out
-it starts and runs a session.
+### Status (plan 2 done, 2026-11-27)
 
+On 10.9, natively built with Recaulk 20261127.1: every 3.0.15 behavior the drivers measure, VoiceOver included,
+holds for 3.2.9. The 16 drivers of its table pass (`ITERM_TABLE_DRIVERS` in `3.2.9/targets.cmake`): coexistence
+with upstream and the support-directory migration (0006), tmux never splicing server values (0008), ssh: and
+telnet: links taking plain names only (0012), every nib loading with no class substituted but one inert, view
+setup without `viewDidLoad` (0023), the password manager and the tab bar (0020, 0022), and VoiceOver (0024). The
+four 10.10 accessibility setters that stopped the first launch on 2026-11-24 are Recaulk's since 20261125.1.
+`tests/identity-test.sh` holds 3.2.9 to the shipping app's identity rules.
+
+What plan 3 ("3.2.9 replaces 3.0.15") must still show:
+
+- the app launched and used on 10.9 by hand (SMOKE.md), and VoiceOver heard, once candidate builds have their own
+  bundle id and version;
+- the drivers that need a window server (`nib-load`, `view-appearance`, `tab-bar-accessibility`, `voiceover`)
+  run in the release's 10.9 guest, or are declared as not run there;
+- a cross build on a modern Mac, and CI;
+- `security/advisories.tsv` triaged against 3.2.9 (its Python API is new);
+- an upgrade from 3.0.15-mavericks preferences, profiles and arrangements, with a backup first;
+- the strict compatibility guard, once Drydock credits Recaulk's stand-in class;
+- the maintainer's decision to move the shipping pins, and the release it dispatches.
