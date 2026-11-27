@@ -70,6 +70,8 @@ AppKit's own class later; the app links and carries `libRecaulkAppKit.dylib` for
 tab is named by AXDescription, as upstream names it on every macOS, where 3.0.15 used AXTitle; VoiceOver
 speaks either (the maintainer's call, 2026-11-27). The tab bar's AXValue is the selected tab again, which
 upstream dropped.
+Nobody has listened yet: the maintainer deferred the on-screen VoiceOver check (2026-11-27) to plan 3, once
+candidate builds have their own bundle identity, so the drivers are the evidence until then.
 
 Launched on 10.9 (2026-11-24), it loads its main menu and runs startup, then throws on
 `-setAccessibilityLabel:` while opening the first window: it sends four 10.10 accessibility setters unguarded
