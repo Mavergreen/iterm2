@@ -60,12 +60,16 @@ driver `password-manager-auth`). The tab bar comes up on 10.9 and answers as a t
 `tab-bar-accessibility`): making it sends `setAccessibilityLabel:` (10.10) to its overflow button, which
 Recaulk 20261125.1 provides on 10.9.
 
-VoiceOver does not yet read 3.2.9 on 10.9. 10.9's VoiceOver asks through the attribute API
-(`accessibilityAttributeNames`, `accessibilityAttributeValue:`); 3.0.15's terminal and tab bar answer it,
-and 3.2.9's answer only the 10.10 properties. Driver `voiceover` compares against 3.0.15's 37 rows
-(`tests/fixtures/voiceover-3.0.15.tsv`, recorded by the same driver on the 3.0.15 build): 3.2.9 misses 16,
-among them the terminal's AXValue and every text-range query, and the tab bar has no children. It joins
-the table with patch 0024, which calls Recaulk's accessibility bridge for both classes.
+VoiceOver reads 3.2.9 on 10.9 as it reads 3.0.15 (driver `voiceover`, against 3.0.15's 37 attribute rows in
+`tests/fixtures/voiceover-3.0.15.tsv`, recorded by the same driver on the 3.0.15 build). 10.9's VoiceOver asks
+through the attribute API (`accessibilityAttributeNames`, `accessibilityAttributeValue:`), and 3.2.9's terminal
+and tab bar answer only the 10.10 properties; patch 0024 has Recaulk's accessibility bridge (Recaulk
+20261127.1) answer the one from the other for both, before any window. The tab bar's elements derive from
+Recaulk's `RecaulkAccessibilityElement`, which stands in for 10.10's NSAccessibilityElement on 10.9 and is
+AppKit's own class later; the app links and carries `libRecaulkAppKit.dylib` for it (row `STAND_INS`). Each
+tab is named by AXDescription, as upstream names it on every macOS, where 3.0.15 used AXTitle; VoiceOver
+speaks either (the maintainer's call, 2026-11-27). The tab bar's AXValue is the selected tab again, which
+upstream dropped.
 
 Launched on 10.9 (2026-11-24), it loads its main menu and runs startup, then throws on
 `-setAccessibilityLabel:` while opening the first window: it sends four 10.10 accessibility setters unguarded
@@ -73,7 +77,3 @@ Launched on 10.9 (2026-11-24), it loads its main menu and runs startup, then thr
 `setAccessibilitySelectedTextRange:`). Recaulk is providing them on NSView and NSCell. With them stubbed out
 it starts and runs a session.
 
-Before 3.2.9 can ship, VoiceOver must not regress (maintainer, 2026-11-24): 3.0.15's terminal view and tab bar
-answer 10.9's accessibility attribute API (`accessibilityAttributeNames`, `accessibilityAttributeValue:`),
-and 3.2.9 implements only the 10.10 protocol getters, which 10.9 never asks. Recaulk owns the bridge that
-answers the one from the other (queued, needing a design with Drydock); no candidate-side bridge.

@@ -78,7 +78,7 @@ set(ITERM_METADATA_IDS
 set(ITERM_TABLE_DRIVERS smoke tmux-control-c scp-failure restart-for-update
   updater-preferences image-decoder metal-unavailable support-directory
   support-migration tmux-injection url-command nib-load view-appearance
-  password-manager-auth tab-bar-accessibility)
+  password-manager-auth tab-bar-accessibility voiceover)
 set(ITERM_TARGETS iTerm2 iTerm2Shared iTerm2SharedARC SSKeychain image_decoder)
 set(ITERM_ROW_iTerm2
   KIND executable  EXPORT_PREFIX ITERM2  ARC OFF  PREFIX_HEADER ""
@@ -87,8 +87,10 @@ set(ITERM_ROW_iTerm2
   FRAMEWORKS IOKit OpenDirectory Security ScriptingBridge AppKit Carbon Quartz
   SDK_LIBS aprutil-1 icucore ncurses  LINK_OPTIONS -ObjC  DEPENDS image_decoder  METADATA ON  OBJC_WEAK ON
   # spec: INGREDIENTS.md "Deviations" -- 10.10 classes 3.2.9 subclasses or names, each use guarded
-  WEAK_CLASSES NSTitlebarAccessoryViewController NSVisualEffectView NSAccessibilityElement
+  WEAK_CLASSES NSTitlebarAccessoryViewController NSVisualEffectView
     WKWebView WKWebViewConfiguration WKWebsiteDataStore WKUserContentController WKProcessPool WKPreferences
+  # spec: INGREDIENTS.md "Deviations" -- the tab bar's NSAccessibilityElement is Recaulk's (patch 0024)
+  STAND_INS RecaulkAppKit
   # Recaulk's 10.9 implementations of the methods its recipes declare (NSTimer's block methods,
   # +labelColor, +linkColor, +graphicsContextWithCGContext:flipped:, -titlebarAppearsTransparent, ...)
   OBJC_PROVIDERS ALL

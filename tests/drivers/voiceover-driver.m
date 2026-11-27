@@ -11,6 +11,7 @@
 #import "VT100Screen.h"
 #import "VT100Terminal.h"
 #import "iTermApplication.h"
+#import "iTermApplicationDelegate.h"
 #import "iTermColorMap.h"
 
 static NSString *const DriverText = @"VoiceOver reads this line";
@@ -43,6 +44,10 @@ DRIVER_MAIN({
         printf("skip: voiceover: no window server\n");
         return 77;
     }
+#if ITERM_DRIVER_UPSTREAM >= 30200
+    // As the app does in applicationWillFinishLaunching:, before any window (patch 0024)
+    iTermBridgeAccessibility();
+#endif
     NSMutableArray *rows = [NSMutableArray array];
 
     VT100Terminal *terminal = [[[VT100Terminal alloc] init] autorelease];
@@ -75,12 +80,14 @@ DRIVER_MAIN({
     AddRows(rows, @"PSMTabBarControl", bar);
     NSArray *children = Attribute(bar, NSAccessibilityChildrenAttribute);
     NSUInteger titled = 0;
+    // 3.0.15 names a tab by AXTitle; 3.2.9, as upstream does on every macOS, by AXDescription, which
+    // VoiceOver speaks the same way (the maintainer's call, 2026-11-27)
     for (id child in children) {
-        if ([Attribute(child, NSAccessibilityTitleAttribute) length]) {
+        if ([Attribute(child, NSAccessibilityTitleAttribute) length] || [Attribute(child, NSAccessibilityDescriptionAttribute) length]) {
             titled++;
         }
     }
-    NSString *tabs = [NSString stringWithFormat:@"voiceover: the tab bar's AXChildren include its three tabs, each with an AXTitle (%lu of %lu titled)",
+    NSString *tabs = [NSString stringWithFormat:@"voiceover: the tab bar's AXChildren include its three tabs, each named by its AXTitle or AXDescription (%lu of %lu named)",
                       (unsigned long)titled, (unsigned long)children.count];
     DRIVER_EXPECT(titled >= 3, tabs.UTF8String);
 

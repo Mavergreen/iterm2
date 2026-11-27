@@ -37,6 +37,9 @@
 #   OBJC_PROVIDERS ALL, or Recaulk provider ids: the link takes the 10.9 implementations Recaulk provides
 #                  (share/recaulk/objc-providers.json beside the recipes) for the methods its recipes declare,
 #                  through shipyard's objc-provider-link-args.sh, and leaves a link map <target>.objc-link.map
+#   STAND_INS      Recaulk stand-in dylibs linked, each <Recaulk>/lib/stand-in/lib<name>.dylib (install name
+#                  @rpath/lib<name>.dylib), copied into the build directory, where a driver finds it, and into
+#                  the bundle's Contents/Frameworks (assemble-bundle.sh), where the app does
 #   DEPENDS        targets built first (Xcode target dependencies that are not links)
 #   METADATA       ON | OFF: the Recaulk SDK-metadata overlay for this target's Objective-C
 #   OBJC_WEAK      ON: CLANG_ENABLE_OBJC_WEAK (-fobjc-weak, __weak under manual reference counting)
@@ -63,7 +66,7 @@ if(NOT IS_ABSOLUTE "${ITERM_TARGETS_FILE}" OR NOT EXISTS "${ITERM_TARGETS_FILE}"
 endif()
 include("${ITERM_TARGETS_FILE}")
 set(_ITERM_ROW_ONE "KIND;EXPORT_PREFIX;ARC;PREFIX_HEADER;C_STANDARD;C_EXTENSIONS;OPTIMIZATION;METADATA;UPDATER_ID;OBJC_WEAK;CXX_STANDARD")
-set(_ITERM_ROW_MANY "INCLUDES;LINK;FRAMEWORKS;SDK_LIBS;LINK_OPTIONS;WEAK_CLASSES;OBJC_PROVIDERS;DEPENDS;PRODUCT_SOURCES;EXCLUDE_SOURCES;DEFINES")
+set(_ITERM_ROW_MANY "INCLUDES;LINK;FRAMEWORKS;SDK_LIBS;LINK_OPTIONS;WEAK_CLASSES;OBJC_PROVIDERS;STAND_INS;DEPENDS;PRODUCT_SOURCES;EXCLUDE_SOURCES;DEFINES")
 
 # spec: BUILD.md "Targets" -- the exporter's TARGETS and PREFIXES, read from the same rows the build applies
 function(iterm_export_lists targets_out prefixes_out)
@@ -95,10 +98,18 @@ function(_iterm_link_system t sdk)
   foreach(c IN LISTS R_WEAK_CLASSES)
     target_link_options(${t} PRIVATE "-Wl,-U,_OBJC_CLASS_\$_${c}" "-Wl,-U,_OBJC_METACLASS_\$_${c}")
   endforeach()
+  # spec: BUILD.md "Targets" -- Recaulk's prefix is the one whose recipes the build uses
+  get_filename_component(recaulk "${ITERM_RECAULK_RECIPES}" DIRECTORY)
+  get_filename_component(recaulk "${recaulk}/../.." ABSOLUTE)
+  foreach(s IN LISTS R_STAND_INS)
+    set(lib "${recaulk}/lib/stand-in/lib${s}.dylib")
+    if(NOT EXISTS "${lib}")
+      message(FATAL_ERROR "${t} links ${lib}, which the pinned Recaulk does not have")
+    endif()
+    file(COPY "${lib}" DESTINATION "${CMAKE_BINARY_DIR}")
+    target_link_libraries(${t} PRIVATE "${CMAKE_BINARY_DIR}/lib${s}.dylib")
+  endforeach()
   if(R_OBJC_PROVIDERS)
-    # spec: BUILD.md "Targets" -- Recaulk's prefix is the one whose recipes the build uses
-    get_filename_component(recaulk "${ITERM_RECAULK_RECIPES}" DIRECTORY)
-    get_filename_component(recaulk "${recaulk}/../.." ABSOLUTE)
     set(ids "")
     if(NOT R_OBJC_PROVIDERS STREQUAL "ALL")
       foreach(id IN LISTS R_OBJC_PROVIDERS)
