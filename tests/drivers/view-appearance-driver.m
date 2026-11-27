@@ -12,10 +12,7 @@
 #import "iTermPreferences.h"
 #import "PreferencePanel.h"
 
-static NSBundle *DriverApp;
-static NSBundle *DriverMainBundle(id self, SEL _cmd) {
-    return DriverApp;
-}
+#import "driver-app.h"
 
 static void ExpectDisabledTip(BOOL cmdClickOpensURLs) {
     [iTermPreferences setBool:cmdClickOpensURLs forKey:kPreferenceKeyCmdClickOpensURLs];
@@ -37,8 +34,11 @@ DRIVER_MAIN({
         printf("skip: view appearance: no window server\n");
         return 77;
     }
-    DriverApp = [NSBundle bundleWithPath:@ITERM_DRIVER_APP];
-    method_setImplementation(class_getClassMethod([NSBundle class], @selector(mainBundle)), (IMP)DriverMainBundle);
+    DriverUseApp(@ITERM_DRIVER_APP, @"view-appearance");
+    // Never the person's own Mavericks iTerm2: the support directory and preferences go by these
+    DRIVER_EXPECT(![[[NSBundle mainBundle] infoDictionary][(id)kCFBundleNameKey] isEqual:@"Mavericks iTerm2"]
+                  && ![[NSBundle mainBundle].bundleIdentifier isEqual:@"dev.mavergreen.iterm2.app"],
+                  "view appearance: the app's name and bundle id are the driver's own, not the shipping app's");
 
     NSViewController *tipCard = [[[NSClassFromString(@"iTermTipCardViewController") alloc]
                                   initWithNibName:@"iTermTipCardViewController" bundle:DriverApp] autorelease];

@@ -25,6 +25,15 @@ static void AddRows(NSMutableArray *rows, NSString *cls, id view) {
     }
 }
 
+static id Parameterized(id element, NSString *attribute, id parameter) {
+    @try {
+        return [element accessibilityAttributeValue:attribute forParameter:parameter];
+    } @catch (NSException *exception) {
+        printf("  %s: %s\n", attribute.UTF8String, exception.reason.UTF8String);
+        return nil;
+    }
+}
+
 // The attribute API throws for an attribute a view does not answer; VoiceOver then reads nothing.
 static id Attribute(id element, NSString *attribute) {
     @try {
@@ -61,6 +70,18 @@ DRIVER_MAIN({
     id value = Attribute(textView, NSAccessibilityValueAttribute);
     DRIVER_EXPECT([value isKindOfClass:[NSString class]] && [value rangeOfString:DriverText].location != NSNotFound,
                   "voiceover: the terminal's AXValue is its text");
+    // A listed attribute is read only if it answers with the type VoiceOver expects: a number of characters,
+    // ranges as NSValue, and the text of a range
+    id count = Attribute(textView, NSAccessibilityNumberOfCharactersAttribute);
+    DRIVER_EXPECT([count isKindOfClass:[NSNumber class]] && [count unsignedIntegerValue] >= DriverText.length,
+                  "voiceover: the terminal's AXNumberOfCharacters counts its text");
+    DRIVER_EXPECT([Attribute(textView, NSAccessibilitySelectedTextRangeAttribute) isKindOfClass:[NSValue class]]
+                  && [Attribute(textView, NSAccessibilityVisibleCharacterRangeAttribute) isKindOfClass:[NSValue class]],
+                  "voiceover: the terminal's selected and visible ranges are ranges");
+    id head = Parameterized(textView, NSAccessibilityStringForRangeParameterizedAttribute,
+                            [NSValue valueWithRange:NSMakeRange(0, 5)]);
+    DRIVER_EXPECT([head isKindOfClass:[NSString class]] && [head isEqualToString:@"Voice"],
+                  "voiceover: the terminal's AXStringForRange reads its text");
 
     NSWindow *window = [[[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 200)
                                                     styleMask:NSTitledWindowMask
@@ -90,6 +111,20 @@ DRIVER_MAIN({
     NSString *tabs = [NSString stringWithFormat:@"voiceover: the tab bar's AXChildren include its three tabs, each named by its AXTitle or AXDescription (%lu of %lu named)",
                       (unsigned long)titled, (unsigned long)children.count];
     DRIVER_EXPECT(titled >= 3, tabs.UTF8String);
+    // A VoiceOver user switches tabs with AXPress, as in 3.0.15, and hears the selected one as the bar's value
+    NSUInteger pressable = 0;
+    for (id child in children) {
+        @try {
+            if ([[child accessibilityActionNames] containsObject:NSAccessibilityPressAction]) {
+                pressable++;
+            }
+        } @catch (NSException *exception) {
+            printf("  actions: %s\n", exception.reason.UTF8String);
+        }
+    }
+    DRIVER_EXPECT(children.count >= 3 && pressable >= 3, "voiceover: each tab offers AXPress");
+    id selected = Attribute(bar, NSAccessibilityValueAttribute);
+    DRIVER_EXPECT(selected != nil && [children containsObject:selected], "voiceover: the tab bar's AXValue is one of its tabs");
 
     [rows sortUsingSelector:@selector(compare:)];
     const char *record = getenv("ITERM_VOICEOVER_RECORD");
