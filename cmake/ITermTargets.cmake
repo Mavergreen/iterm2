@@ -338,7 +338,8 @@ function(iterm_add_targets)
   # platform: that directory also overlays SDK headers (sys/...), and clang22 already carries its bundled
   #           Recaulk's copy of them; a second copy first breaks the SDK's sys/cdefs.h, because the overlays'
   #           include_next sits inside their guards. Searched after the system directories, it adds only
-  #           what they lack (INGREDIENTS.md "Deviations").
+  #           what they lack (INGREDIENTS.md "Deviations"). A bridge: drop it once the clang22 pin bundles
+#           Recaulk 20261128.1 or later, whose copy then supplies the header.
   if(stand_ins)
     get_filename_component(recaulk "${ITERM_RECAULK_RECIPES}" DIRECTORY)
     get_filename_component(recaulk "${recaulk}/../.." ABSOLUTE)
