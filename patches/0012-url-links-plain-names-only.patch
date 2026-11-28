@@ -18,7 +18,7 @@ shell-escaped so it stays one argument.
 
 --- a/sources/iTermController.m
 +++ b/sources/iTermController.m
-@@ -981,6 +981,65 @@
+@@ -981,6 +981,69 @@
                            block:nil];
  }
  
@@ -41,8 +41,12 @@ shell-escaped so it stays one argument.
 +    NSString *const kAlphanumerics = @"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 +    NSCharacterSet *legalFirst = [NSCharacterSet characterSetWithCharactersInString:kAlphanumerics];
 +    NSCharacterSet *legal = [NSCharacterSet characterSetWithCharactersInString:[kAlphanumerics stringByAppendingString:@":-."]];
++    // An IPv6 literal ([::1] in the URL, ::1 here) is hex digits, colons and dots, and may begin with ":".
++    NSCharacterSet *ipv6 = [NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF:."];
++    BOOL isIPv6Literal = ([hostname rangeOfString:@":"].location != NSNotFound &&
++                          [hostname rangeOfCharacterFromSet:[ipv6 invertedSet]].location == NSNotFound);
 +    if (hostname.length == 0 ||
-+        ![legalFirst characterIsMember:[hostname characterAtIndex:0]] ||
++        (!isIPv6Literal && ![legalFirst characterIsMember:[hostname characterAtIndex:0]]) ||
 +        [hostname rangeOfCharacterFromSet:[legal invertedSet]].location != NSNotFound) {
 +        ELog(@"Refusing a URL whose host is not a plain name: %@", hostname);
 +        return nil;
@@ -84,7 +88,7 @@ shell-escaped so it stays one argument.
  - (NSDictionary *)profile:(NSDictionary *)aDict
          modifiedToOpenURL:(NSString *)url
              forObjectType:(iTermObjectType)objectType {
-@@ -1000,13 +1059,21 @@
+@@ -1000,13 +1063,21 @@
          if ([urlType compare:@"ssh" options:NSCaseInsensitiveSearch] == NSOrderedSame) {
              NSMutableString *tempString = [NSMutableString stringWithString:@"ssh "];
              if ([urlRep user]) {
@@ -108,7 +112,7 @@ shell-escaped so it stays one argument.
              }
              [tempDict setObject:tempString forKey:KEY_COMMAND_LINE];
              [tempDict setObject:@"Yes" forKey:KEY_CUSTOM_COMMAND];
-@@ -1019,10 +1086,18 @@
+@@ -1019,10 +1090,18 @@
          } else if ([urlType compare:@"telnet" options:NSCaseInsensitiveSearch] == NSOrderedSame) {
              NSMutableString *tempString = [NSMutableString stringWithString:@"telnet "];
              if ([urlRep user]) {
@@ -129,7 +133,7 @@ shell-escaped so it stays one argument.
                  if ([urlRep port]) [tempString appendFormat:@" %@", [urlRep port]];
              }
              [tempDict setObject:tempString forKey:KEY_COMMAND_LINE];
-@@ -1066,6 +1141,10 @@
+@@ -1066,6 +1145,10 @@
          DLog(@"Add URL to profile");
          // Automatically fill in ssh command if command is exactly equal to $$ or it's a login shell.
          aDict = [self profile:aDict modifiedToOpenURL:url forObjectType:objectType];
