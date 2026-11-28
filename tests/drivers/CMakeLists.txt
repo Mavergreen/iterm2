@@ -26,6 +26,12 @@ foreach(t driver-nib-load driver-view-appearance)
     target_compile_definitions(${t} PRIVATE "ITERM_DRIVER_APP=\"${CMAKE_BINARY_DIR}/iTerm2.app\"")
   endif()
 endforeach()
+if(TARGET driver-nib-load)
+  # spec: BUILD.md "Resources and the bundle" -- the app carries every nib the inputs' compiled manifest lists
+  file(STRINGS "${ITERM_RESOURCES_DIR}/compiled.tsv" _iterm_compiled REGEX "^[^\t]*\t[^\t]*\.nib\t")
+  list(LENGTH _iterm_compiled _iterm_nib_count)
+  target_compile_definitions(driver-nib-load PRIVATE "ITERM_DRIVER_NIB_COUNT=${_iterm_nib_count}")
+endif()
 if(TARGET driver-voiceover)
   # spec: candidates/README.md -- 3.0.15's VoiceOver attribute rows, recorded by this driver on the 3.0.15 build
   target_compile_definitions(driver-voiceover PRIVATE "ITERM_DRIVER_FIXTURE=\"${PROJECT_SOURCE_DIR}/tests/fixtures/voiceover-3.0.15.tsv\"")
