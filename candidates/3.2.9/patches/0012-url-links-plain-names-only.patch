@@ -58,7 +58,7 @@ shell-escaped so it stays one argument.
          // substitutions.
 --- a/sources/iTermController.m
 +++ b/sources/iTermController.m
-@@ -1019,6 +1019,65 @@
+@@ -1019,6 +1019,69 @@
                            block:nil];
  }
  
@@ -81,8 +81,12 @@ shell-escaped so it stays one argument.
 +    NSString *const kAlphanumerics = @"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 +    NSCharacterSet *legalFirst = [NSCharacterSet characterSetWithCharactersInString:kAlphanumerics];
 +    NSCharacterSet *legal = [NSCharacterSet characterSetWithCharactersInString:[kAlphanumerics stringByAppendingString:@":-."]];
++    // An IPv6 literal ([::1] in the URL, ::1 here) is hex digits, colons and dots, and may begin with ":".
++    NSCharacterSet *ipv6 = [NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF:."];
++    BOOL isIPv6Literal = ([hostname rangeOfString:@":"].location != NSNotFound &&
++                          [hostname rangeOfCharacterFromSet:[ipv6 invertedSet]].location == NSNotFound);
 +    if (hostname.length == 0 ||
-+        ![legalFirst characterIsMember:[hostname characterAtIndex:0]] ||
++        (!isIPv6Literal && ![legalFirst characterIsMember:[hostname characterAtIndex:0]]) ||
 +        [hostname rangeOfCharacterFromSet:[legal invertedSet]].location != NSNotFound) {
 +        ELog(@"Refusing a URL whose host is not a plain name: %@", hostname);
 +        return nil;
@@ -124,7 +128,7 @@ shell-escaped so it stays one argument.
  - (NSDictionary *)profile:(NSDictionary *)aDict
          modifiedToOpenURL:(NSString *)url
              forObjectType:(iTermObjectType)objectType {
-@@ -1037,31 +1096,22 @@
+@@ -1037,31 +1100,22 @@
  
          if ([urlType compare:@"ssh" options:NSCaseInsensitiveSearch] == NSOrderedSame) {
              NSMutableString *tempString = [NSMutableString stringWithString:@"ssh "];
@@ -164,7 +168,7 @@ shell-escaped so it stays one argument.
              }
              [tempDict setObject:tempString forKey:KEY_COMMAND_LINE];
              [tempDict setObject:@"Yes" forKey:KEY_CUSTOM_COMMAND];
-@@ -1074,10 +1124,18 @@
+@@ -1074,10 +1128,18 @@
          } else if ([urlType compare:@"telnet" options:NSCaseInsensitiveSearch] == NSOrderedSame) {
              NSMutableString *tempString = [NSMutableString stringWithString:@"telnet "];
              if ([urlRep user]) {
