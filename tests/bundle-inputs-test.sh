@@ -198,5 +198,29 @@ if [ -d "$T/good/iTerm2.app" ]; then
   check "$T/si/extra.app" && fail "check_stand_ins: a dylib in Frameworks that the executable does not load passed"
 fi
 
+# spec: BUILD.md "Identity and coexistence" -- a candidate build has its own identity, so running it never
+#       touches the installed app's preferences, support directory or Crash Reporter identity
+if sh "$REPO_ROOT/build/assemble-bundle.sh" --candidate 3.2.9-candidate.0123456789ab "$T/cand/iTerm2.app" "$T/src" "$T/compiled" \
+     "$T/iTerm2" "$T/image_decoder" "$T/fw/ColorPicker.framework" 3.2.9-mavericks.1 "$T/restart-for-update" "$R" >"$T/log" 2>&1; then
+  cp_() { plutil -extract "$1" xml1 -o - "$T/cand/iTerm2.app/Contents/Info.plist" 2>/dev/null | sed -n 's:.*<string>\(.*\)</string>.*:\1:p'; }
+  [ "$(cp_ CFBundleIdentifier)" = dev.mavergreen.iterm2.candidate ] || fail "candidate_identity: CFBundleIdentifier is '$(cp_ CFBundleIdentifier)'"
+  [ "$(cp_ CFBundleName)" = "Mavericks iTerm2 Candidate" ] && [ "$(cp_ CFBundleDisplayName)" = "Mavericks iTerm2 Candidate" ] \
+    || fail "candidate_identity: CFBundleName/CFBundleDisplayName are '$(cp_ CFBundleName)'/'$(cp_ CFBundleDisplayName)'"
+  [ "$(cp_ CFBundleShortVersionString)" = 3.2.9-candidate.0123456789ab ] || fail "candidate_identity: CFBundleShortVersionString"
+  [ "$(cp_ CFBundleVersion)" = 0 ] || fail "candidate_identity: CFBundleVersion is '$(cp_ CFBundleVersion)'"
+  [ "$(cp_ CFBundleGetInfoString)" = "Mavericks iTerm2 Candidate 3.2.9-candidate.0123456789ab" ] || fail "candidate_identity: CFBundleGetInfoString"
+  sh "$REPO_ROOT/build/check-bundle.sh" --candidate "$T/cand/iTerm2.app" "$T/src" "$R" >"$T/log" 2>&1 \
+    || fail "candidate_identity: check-bundle --candidate refused it: $(head -1 "$T/log")"
+  check "$T/cand/iTerm2.app" && fail "candidate_identity: the shipping check-bundle accepted a candidate bundle"
+else
+  fail "candidate_identity: assemble --candidate failed: $(head -1 "$T/log")"
+fi
+for bad in 3.2.9-mavericks.1 3.2.9-candidate.xyz 3.2.9-candidate.0123456789abc; do
+  if sh "$REPO_ROOT/build/assemble-bundle.sh" --candidate "$bad" "$T/cand-$bad/iTerm2.app" "$T/src" "$T/compiled" "$T/iTerm2" \
+       "$T/image_decoder" "$T/fw/ColorPicker.framework" 3.2.9-mavericks.1 "$T/restart-for-update" "$R" >"$T/log" 2>&1; then
+    fail "candidate_version_refused: --candidate $bad was accepted"
+  fi
+done
+
 [ "$fails" -eq 0 ] || { echo "bundle-inputs-test: $fails failure(s)" >&2; exit 1; }
 echo "bundle-inputs-test: OK"

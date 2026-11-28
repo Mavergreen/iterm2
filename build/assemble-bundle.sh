@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: macOS-only -- makes the icon with iconutil and edits Info.plist with plutil (both on 10.9).
-#   usage: assemble-bundle.sh OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER RESOURCES_DIR [STAND_INS]
+#   usage: assemble-bundle.sh [--candidate CVERSION] OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER RESOURCES_DIR [STAND_INS]
 #          Assembles iTerm2.app at OUT_APP (which must not exist) from explicit inputs only:
 #            - APP_EXE as Contents/MacOS/iTerm2, RESTART_HELPER as Contents/MacOS/restart-for-update (the
 #              family updater's post-update helper), and IMAGE_DECODER as Contents/Resources/image_decoder
@@ -15,11 +15,22 @@
 #              @rpath/lib<name>.dylib) in Contents/Frameworks, 0755;
 #            - Info.plist: upstream's plists/iTerm2.plist with the Mavergreen identity, VERSION
 #              (<upstream>-mavericks.N) and its comparison key, the 10.9 floor, and no SU* key; PkgInfo.
+#          With --candidate CVERSION (<upstream>-candidate.<12 hex digits>), the identity is the candidate's:
+#          bundle id dev.mavergreen.iterm2.candidate, name Mavericks iTerm2 Candidate, CVERSION as its version
+#          and 0 as CFBundleVersion, so a candidate never shares the installed app's preferences, support
+#          directory or Crash Reporter identity (BUILD.md "Identity and coexistence").
 #          It is built beside OUT_APP, checked with build/check-bundle.sh, and only then renamed into place.
 # spec: BUILD.md "Resources and the bundle".
 set -eu
 REPO_ROOT=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
-[ "$#" -eq 9 ] || [ "$#" -eq 10 ] || { echo 'usage: assemble-bundle.sh OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER RESOURCES_DIR [STAND_INS]' >&2; exit 2; }
+CANDIDATE=
+if [ "${1:-}" = --candidate ]; then
+  [ "$#" -ge 2 ] || { echo 'assemble-bundle: --candidate needs a version' >&2; exit 2; }
+  CANDIDATE=$2; shift 2
+  printf '%s\n' "$CANDIDATE" | grep -Eqx '[0-9]+(\.[0-9]+)*-candidate\.[0-9a-f]{12}' \
+    || { echo "assemble-bundle: candidate version '$CANDIDATE' is not <upstream>-candidate.<12 hex digits>" >&2; exit 2; }
+fi
+[ "$#" -eq 9 ] || [ "$#" -eq 10 ] || { echo 'usage: assemble-bundle.sh [--candidate CVERSION] OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER RESOURCES_DIR [STAND_INS]' >&2; exit 2; }
 OUT=$1; SRC=$2; COMPILED=$3; EXE=$4; DECODER=$5; FW=$6; VERSION=$7; HELPER=$8; RES=$9; STAND_INS=${10:-}
 die() { echo "assemble-bundle: $*" >&2; exit 1; }
 [ ! -e "$OUT" ] && [ ! -L "$OUT" ] || die "$OUT already exists"
@@ -64,16 +75,21 @@ plutil -convert xml1 -o "$plist" "$SRC/plists/iTerm2.plist"
 # spec: BUILD.md "Resources and the bundle" -- no SU* (Sparkle) key, whichever ones the upstream sets
 # platform: plutil's xml1 indents a top-level key with one tab
 for k in $(sed -n 's:^	<key>\(SU[A-Za-z]*\)</key>$:\1:p' "$plist"); do plutil -remove "$k" "$plist"; done
-plutil -replace CFBundleIdentifier -string dev.mavergreen.iterm2.app "$plist"
-plutil -replace CFBundleName -string "Mavericks iTerm2" "$plist"
-plutil -replace CFBundleDisplayName -string "Mavericks iTerm2" "$plist"
+if [ -n "$CANDIDATE" ]; then
+  id=dev.mavergreen.iterm2.candidate; name="Mavericks iTerm2 Candidate"; short=$CANDIDATE; key=0
+else
+  id=dev.mavergreen.iterm2.app; name="Mavericks iTerm2"; short=$VERSION
+fi
+plutil -replace CFBundleIdentifier -string "$id" "$plist"
+plutil -replace CFBundleName -string "$name" "$plist"
+plutil -replace CFBundleDisplayName -string "$name" "$plist"
 plutil -replace CFBundleExecutable -string iTerm2 "$plist"
-plutil -replace CFBundleShortVersionString -string "$VERSION" "$plist"
+plutil -replace CFBundleShortVersionString -string "$short" "$plist"
 plutil -replace CFBundleVersion -string "$key" "$plist"
-plutil -replace CFBundleGetInfoString -string "Mavericks iTerm2 $VERSION" "$plist"
+plutil -replace CFBundleGetInfoString -string "$name $short" "$plist"
 plutil -replace LSMinimumSystemVersion -string 10.9 "$plist"
 printf 'APPLITRM' > "$A/PkgInfo"
 
-sh "$REPO_ROOT/build/check-bundle.sh" "$tmp/iTerm2.app" "$SRC" "$RES" >&2 || die "the assembled bundle failed check-bundle.sh"
+sh "$REPO_ROOT/build/check-bundle.sh" ${CANDIDATE:+--candidate} "$tmp/iTerm2.app" "$SRC" "$RES" >&2 || die "the assembled bundle failed check-bundle.sh"
 mv "$tmp/iTerm2.app" "$OUT"
 echo "$OUT"

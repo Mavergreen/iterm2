@@ -36,6 +36,13 @@ foreach(_iterm_v ITERM_SOURCE_DIR ITERM_RESOURCES_ZIP ITERM_RECAULK_RECIPES ITER
     message(FATAL_ERROR "${ITERM_INPUTS_FILE} gives ${_iterm_v} no existing absolute path: prepare the inputs again.")
   endif()
 endforeach()
+# spec: BUILD.md "Identity and coexistence" -- empty for the shipping pins, else the candidate's upstream version
+if(NOT DEFINED ITERM_CANDIDATE)
+  set(ITERM_CANDIDATE "")
+endif()
+if(NOT "${ITERM_CANDIDATE}" STREQUAL "" AND NOT "${ITERM_CANDIDATE}" STREQUAL "${ITERM_UPSTREAM_VERSION}")
+  message(FATAL_ERROR "${ITERM_INPUTS_FILE} names candidate ${ITERM_CANDIDATE} but upstream ${ITERM_UPSTREAM_VERSION}: prepare the inputs again.")
+endif()
 foreach(_iterm_check
     "ITERM_UPSTREAM_VERSION=^[0-9]+(\\.[0-9]+)*$"
     "ITERM_RESOURCES_SHA256=^[0-9a-f]+$"

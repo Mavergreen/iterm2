@@ -102,6 +102,7 @@ if [ "$PINS_DIR" = "$REPO_ROOT" ]; then targets=$REPO_ROOT/cmake/targets/$upstre
 [ -f "$targets" ] || die "no targets table for upstream $upstream: $targets"
 # spec: BUILD.md "Resources and the bundle" -- likewise its resources manifests: resources/ for the shipping
 #       pins, candidates/<version>/resources for a candidate, and never one borrowed for the other
+if [ "$PINS_DIR" = "$REPO_ROOT" ]; then candidate=; else candidate=$upstream; fi
 if [ "$PINS_DIR" = "$REPO_ROOT" ]; then resources_dir=$REPO_ROOT/resources; else resources_dir=$PINS_DIR/resources; fi
 [ -f "$resources_dir/compiled.tsv" ] && [ -f "$resources_dir/app-resources.tsv" ] \
   || die "no resources manifests for upstream $upstream in $resources_dir"
@@ -172,6 +173,8 @@ done
   echo "set(ITERM_TARGETS_FILE [==[$targets]==])"
   echo "set(ITERM_RESOURCES_DIR [==[$resources_dir]==])"
   echo "set(ITERM_PATCHES_DIR [==[$PATCHES_DIR]==])"
+  # spec: BUILD.md "Identity and coexistence" -- a candidate's inputs name it, so its build takes the candidate identity
+  echo "set(ITERM_CANDIDATE [==[$candidate]==])"
 } > "$OUT/inputs.cmake.tmp"
 cat > "$OUT/inputs.json.tmp" <<EOF
 {

@@ -1,7 +1,8 @@
 # ITermResources.cmake -- extracts the release's compiled resources and assembles iTerm2.app.
 #
 # iterm_add_bundle(SOURCE_DIR <abs> RESOURCES_DIR <abs> ZIP <abs> ZIP_SHA256 <hex> UPSTREAM_VERSION <v> VERSION <v>-mavericks.N
-#                  HOST_COMPILER <abs clang22> OUTPUT_DIR <abs>)
+#                  [CANDIDATE_VERSION <v>-candidate.<commit>] HOST_COMPILER <abs clang22> OUTPUT_DIR <abs>)
+#   With CANDIDATE_VERSION, the bundle takes the candidate identity (assemble-bundle.sh --candidate).
 #   At configure time, shipyard's mavericks_extract_resource_members stages exactly RESOURCES_DIR/compiled.tsv's
 #   members of the pinned release ZIP (the nibs and the compiled Core Data model), checking the
 #   archive's SHA-256, each member's size and SHA-256, and that the release's Info.plist says
@@ -15,7 +16,7 @@
 include(MavericksResourceInputs)
 
 function(iterm_add_bundle)
-  cmake_parse_arguments(A "" "SOURCE_DIR;RESOURCES_DIR;ZIP;ZIP_SHA256;UPSTREAM_VERSION;VERSION;HOST_COMPILER;OUTPUT_DIR" "" ${ARGN})
+  cmake_parse_arguments(A "" "SOURCE_DIR;RESOURCES_DIR;ZIP;ZIP_SHA256;UPSTREAM_VERSION;VERSION;CANDIDATE_VERSION;HOST_COMPILER;OUTPUT_DIR" "" ${ARGN})
   if(A_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "iterm_add_bundle: unexpected arguments: ${A_UNPARSED_ARGUMENTS}")
   endif()
@@ -42,9 +43,13 @@ function(iterm_add_bundle)
     string(APPEND names "${s}\n")
   endforeach()
   file(WRITE "${CMAKE_BINARY_DIR}/stand-ins.txt" "${names}")
+  set(identity "")
+  if(NOT "${A_CANDIDATE_VERSION}" STREQUAL "")
+    set(identity --candidate "${A_CANDIDATE_VERSION}")
+  endif()
   add_custom_target(iTerm2-app ALL
     COMMAND "${CMAKE_COMMAND}" -E rm -rf "${app}"
-    COMMAND sh "${repo}/build/assemble-bundle.sh" "${app}" "${A_SOURCE_DIR}" "${compiled}"
+    COMMAND sh "${repo}/build/assemble-bundle.sh" ${identity} "${app}" "${A_SOURCE_DIR}" "${compiled}"
             "$<TARGET_FILE:iTerm2>" "$<TARGET_FILE:image_decoder>" "$<TARGET_BUNDLE_DIR:ColorPicker>" "${A_VERSION}"
             "$<TARGET_FILE:restart-for-update>" "${A_RESOURCES_DIR}" "${stand_ins}"
     DEPENDS iTerm2 image_decoder ColorPicker restart-for-update

@@ -107,6 +107,8 @@ if [ -f "$T/out/inputs.cmake" ]; then
   [ "$(cmake_var ITERM_DEPENDENCY_MANIFEST)" = "$T/repo/components/dependencies.tsv" ] || fail "ok: ITERM_DEPENDENCY_MANIFEST"
   [ "$(cmake_var ITERM_UPSTREAM_VERSION)" = 3.0.15 ] || fail "ok: ITERM_UPSTREAM_VERSION"
   [ "$(cmake_var ITERM_RESOURCES_DIR)" = "$T/repo/resources" ] || fail "resources_dir_shipping: ITERM_RESOURCES_DIR"
+  # spec: BUILD.md "Identity and coexistence" -- the shipping pins build the shipping identity
+  grep -q '^set(ITERM_CANDIDATE \[==\[\]==\])$' "$T/out/inputs.cmake" || fail "candidate_empty_shipping: ITERM_CANDIDATE is not empty"
   grep -q "\"resources_dir\": \"$T/repo/resources\"" "$T/out/inputs.json" || fail "resources_dir_shipping: inputs.json"
   [ "$(cmake_var ITERM_RESOURCES_SHA256)" = "$RES_SHA" ] || fail "ok: ITERM_RESOURCES_SHA256"
   [ "$(cmake_var ITERM_CLANG22_VERSION)" = 22.1.8-mavericks.12 ] || fail "ok: ITERM_CLANG22_VERSION is not the pin"
@@ -191,6 +193,8 @@ grep -q "\"pins_dir\": \"$T/pins\"" "$T/out/inputs.json" 2>/dev/null || fail "pi
   || fail "patches_dir_empty_applies_nothing: the candidate source was patched"
 grep -q '"patches": \[\]' "$T/out/inputs.json" 2>/dev/null || fail "patches_dir_empty_applies_nothing: inputs.json lists patches"
 [ "$(cmake_var ITERM_RESOURCES_DIR 2>/dev/null)" = "$T/pins/resources" ] || fail "resources_dir_candidate: ITERM_RESOURCES_DIR is not the candidate's"
+# spec: BUILD.md "Identity and coexistence" -- a candidate's inputs name it, so its build takes the candidate identity
+[ "$(cmake_var ITERM_CANDIDATE 2>/dev/null)" = "$(cat "$T/pins/UPSTREAM_VERSION")" ] || fail "candidate_named: ITERM_CANDIDATE is '$(cmake_var ITERM_CANDIDATE 2>/dev/null)'"
 # spec: BUILD.md "Resources and the bundle" -- a candidate brings its own resources manifests; none is borrowed
 fresh_repo; cand_pins "$T/pins"; rm "$T/pins/resources/compiled.tsv"
 if cand "$T/pins" "$T/nopatches"; then fail "candidate_without_resources_refused: accepted"; fi

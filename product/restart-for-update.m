@@ -10,7 +10,11 @@
 
 #import <Cocoa/Cocoa.h>
 
-static NSString *const kAppBundleId = @"dev.mavergreen.iterm2.app";
+// spec: BUILD.md "Identity and coexistence" -- the build names the app it restarts (a candidate is its own app)
+#ifndef ITERM_APP_BUNDLE_ID
+#error "ITERM_APP_BUNDLE_ID must be defined by the build"
+#endif
+static NSString *const kAppBundleId = ITERM_APP_BUNDLE_ID;
 static NSString *const kInstalledApp = @"/Applications/Mavericks iTerm2.app";
 
 static BOOL gAcknowledged;

@@ -1,6 +1,7 @@
 #!/bin/sh
 # platform: macOS-only -- reads Info.plist with plutil and load commands with otool.
-#   usage: check-bundle.sh APP SOURCE_DIR RESOURCES_DIR
+#   usage: check-bundle.sh [--candidate] APP SOURCE_DIR RESOURCES_DIR
+#          --candidate checks the candidate identity (assemble-bundle.sh --candidate) instead of the shipping one.
 #          Refuses (exit 1, naming each problem) an assembled iTerm2 bundle that is not exactly what the
 #          explicit inputs make: every RESOURCES_DIR/compiled.tsv member at its size and SHA-256 (the
 #          nibs and the compiled model); every RESOURCES_DIR/app-resources.tsv file byte-identical to the prepared
@@ -17,7 +18,8 @@
 # spec: BUILD.md "Resources and the bundle".
 set -eu
 REPO_ROOT=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
-[ "$#" -eq 3 ] || { echo 'usage: check-bundle.sh APP SOURCE_DIR RESOURCES_DIR' >&2; exit 2; }
+CANDIDATE=no; [ "${1:-}" != --candidate ] || { CANDIDATE=yes; shift; }
+[ "$#" -eq 3 ] || { echo 'usage: check-bundle.sh [--candidate] APP SOURCE_DIR RESOURCES_DIR' >&2; exit 2; }
 APP=$1; SRC=$2; RES=$3; C="$APP/Contents"
 problems=0
 bad() { echo "check-bundle: $*" >&2; problems=$((problems + 1)); }
@@ -71,14 +73,21 @@ cmp -s "$SRC/OtherResources/image_decoder.sb" "$C/Resources/image_decoder.sb" ||
 [ "$(cat "$C/PkgInfo" 2>/dev/null)" = APPLITRM ] || bad "PkgInfo is not APPLITRM"
 
 p() { plutil -extract "$1" xml1 -o - "$C/Info.plist" 2>/dev/null | sed -n 's:.*<string>\(.*\)</string>.*:\1:p'; }
-[ "$(p CFBundleIdentifier)" = dev.mavergreen.iterm2.app ] || bad "CFBundleIdentifier is '$(p CFBundleIdentifier)'"
-[ "$(p CFBundleDisplayName)" = "Mavericks iTerm2" ] && [ "$(p CFBundleName)" = "Mavericks iTerm2" ] \
-  || bad "CFBundleName/CFBundleDisplayName are not Mavericks iTerm2"
+if [ "$CANDIDATE" = yes ]; then want_id=dev.mavergreen.iterm2.candidate; want_name="Mavericks iTerm2 Candidate"
+else want_id=dev.mavergreen.iterm2.app; want_name="Mavericks iTerm2"; fi
+[ "$(p CFBundleIdentifier)" = "$want_id" ] || bad "CFBundleIdentifier is '$(p CFBundleIdentifier)'"
+[ "$(p CFBundleDisplayName)" = "$want_name" ] && [ "$(p CFBundleName)" = "$want_name" ] \
+  || bad "CFBundleName/CFBundleDisplayName are not $want_name"
 [ "$(p CFBundleExecutable)" = iTerm2 ] || bad "CFBundleExecutable is not iTerm2"
 [ "$(p LSMinimumSystemVersion)" = 10.9 ] || bad "LSMinimumSystemVersion is not 10.9"
 short=$(p CFBundleShortVersionString)
-printf '%s\n' "$short" | grep -Eqx '[0-9]+(\.[0-9]+)*-mavericks\.[1-9][0-9]*' || bad "CFBundleShortVersionString '$short' is not <upstream>-mavericks.N"
-[ "$(p CFBundleVersion)" = "$(comparison_key "$short" 2>/dev/null)" ] || bad "CFBundleVersion is not the comparison key of $short"
+if [ "$CANDIDATE" = yes ]; then
+  printf '%s\n' "$short" | grep -Eqx '[0-9]+(\.[0-9]+)*-candidate\.[0-9a-f]{12}' || bad "CFBundleShortVersionString '$short' is not <upstream>-candidate.<commit>"
+  [ "$(p CFBundleVersion)" = 0 ] || bad "a candidate's CFBundleVersion is not 0"
+else
+  printf '%s\n' "$short" | grep -Eqx '[0-9]+(\.[0-9]+)*-mavericks\.[1-9][0-9]*' || bad "CFBundleShortVersionString '$short' is not <upstream>-mavericks.N"
+  [ "$(p CFBundleVersion)" = "$(comparison_key "$short" 2>/dev/null)" ] || bad "CFBundleVersion is not the comparison key of $short"
+fi
 [ "$(p NSMainNibFile)" = MainMenu ] && [ "$(p NSPrincipalClass)" = iTermApplication ] \
   && [ "$(p OSAScriptingDefinition)" = iTerm2.sdef ] && [ "$(p CFBundleIconFile)" = iTerm2.icns ] \
   || bad "Info.plist lost an upstream field (NSMainNibFile, NSPrincipalClass, OSAScriptingDefinition, CFBundleIconFile)"
