@@ -1,6 +1,6 @@
 #!/bin/sh
-# platform: macOS-only -- assembles with iconutil and plutil, and builds stand-in Mach-O files with clang22.
-# spec: BUILD.md "Resources and the bundle" -- the app is assembled only from explicit inputs: exactly the 31 compiled resources the
+# platform: macOS-only -- assembles with plutil, and builds stand-in Mach-O files with clang22.
+# spec: BUILD.md "Resources and the bundle" -- the app is assembled only from explicit inputs: exactly the 32 compiled resources the
 #       release manifest measured, the listed source resources, rebuilt code and the rebuilt ColorPicker;
 #       build/check-bundle.sh refuses a bundle with a missing or stale nib, a missing model, a misplaced
 #       or non-executable image_decoder, no sandbox profile, a bad Info.plist, an extra executable, any
@@ -17,7 +17,8 @@ fail() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
 R="$REPO_ROOT/resources"
 
 [ "$(head -1 "$R/compiled.tsv")" = "$(printf 'member\tdestination\tkind\tbytes\tsha256')" ] || fail "compiled.tsv header"
-[ "$(tail -n +2 "$R/compiled.tsv" | wc -l | tr -d ' ')" = 31 ] || fail "compiled.tsv does not list 31 members"
+[ "$(tail -n +2 "$R/compiled.tsv" | wc -l | tr -d ' ')" = 32 ] || fail "compiled.tsv does not list 32 members"
+tail -n +2 "$R/compiled.tsv" | grep -q '^AppIcon\.icns	AppIcon\.icns	file	' || fail "no AppIcon.icns: the icon is upstream's, prebuilt"
 [ "$(tail -n +2 "$R/compiled.tsv" | grep -c '\.nib	')" = 29 ] || fail "compiled.tsv does not list 29 nibs"
 tail -n +2 "$R/compiled.tsv" | grep -q '^Model\.momd/Model\.mom	Model\.momd/Model\.mom	file	' || fail "no Model.mom"
 tail -n +2 "$R/compiled.tsv" | grep -q '^Model\.momd/VersionInfo\.plist	' || fail "no model VersionInfo.plist"
@@ -37,7 +38,8 @@ zip="iTerm2-resources-$(v iterm2-resources VERSION)-$(v iterm2-resources SHA256)
 shipyard_fetch_verified "$(v iterm2-resources URL)" "$(v iterm2-resources SHA256)" "$CACHE" "$zip" 2>/dev/null \
   || { echo "bundle-inputs-test: the resource ZIP did not fetch" >&2; exit 1; }
 mkdir -p "$T/zip" "$T/compiled"
-(cd "$T/zip" && unzip -q "$CACHE/$zip" 'iTerm.app/Contents/Resources/*.nib' 'iTerm.app/Contents/Resources/Model.momd/*')
+(cd "$T/zip" && unzip -q "$CACHE/$zip" 'iTerm.app/Contents/Resources/*.nib' 'iTerm.app/Contents/Resources/Model.momd/*' \
+  'iTerm.app/Contents/Resources/AppIcon.icns')
 cp -R "$T/zip/iTerm.app/Contents/Resources/." "$T/compiled/"
 for c in /usr/local/mavergreen/clang22/bin/clang /usr/local/mavergreen/clang22-cross/bin/clang; do
   [ -x "$c" ] && CLANG22=$c && break
@@ -66,7 +68,9 @@ if assemble "$T/good/iTerm2.app"; then
   check "$T/good/iTerm2.app" || { cat "$T/log" >&2; fail "check-bundle refused the assembled bundle"; }
   [ "$(cd "$A/Resources" && ls *.nib | wc -l | tr -d ' ')" = 29 ] || fail "the bundle does not hold 29 nibs"
   [ -f "$A/Resources/Model.momd/Model.mom" ] || fail "no Model.mom in the bundle"
-  [ -f "$A/Resources/iTerm2.icns" ] || fail "no iTerm2.icns"
+  # spec: INGREDIENTS.md "Deviations" -- the app icon is upstream's prebuilt AppIcon.icns, under both names
+  cmp -s "$A/Resources/iTerm2.icns" "$T/compiled/AppIcon.icns" || fail "iTerm2.icns is not upstream's AppIcon.icns"
+  cmp -s "$A/Resources/AppIcon.icns" "$T/compiled/AppIcon.icns" || fail "AppIcon.icns is not upstream's"
   [ "$(ls -l "$A/Resources/image_decoder" | cut -c1-10)" = -rwxr-xr-x ] || fail "image_decoder is not 0755"
   [ -f "$A/Resources/image_decoder.sb" ] || fail "no image_decoder.sb"
   [ ! -e "$A/MacOS/image_decoder" ] || fail "image_decoder is in MacOS"
@@ -135,6 +139,17 @@ while IFS='|' read -r x xs n ns; do
 done < "$T/pairs" > "$T/contract"
 [ ! -s "$T/contract" ] || { cat "$T/contract" >&2; fail "source-contract.json disagrees with the source or compiled.tsv"; }
 grep -q '"unproven"' "$R/source-contract.json" || fail "source-contract.json does not state what is unproven"
+
+# spec: INGREDIENTS.md "Deviations" -- the icon is not made from the asset catalog's PNGs
+cp -R "$T/src" "$T/src3"
+for f in "$T/src3/Media.xcassets/AppIcon.appiconset/"icon_*.png; do echo junk > "$f"; done
+if sh "$REPO_ROOT/build/assemble-bundle.sh" "$T/prebuilt/iTerm2.app" "$T/src3" "$T/compiled" "$T/iTerm2" \
+     "$T/image_decoder" "$T/fw/ColorPicker.framework" 3.0.15-mavericks.1 "$T/restart-for-update" "$R" >"$T/log" 2>&1; then
+  cmp -s "$T/prebuilt/iTerm2.app/Contents/Resources/iTerm2.icns" "$T/compiled/AppIcon.icns" \
+    || fail "prebuilt_icon: iTerm2.icns is not upstream's"
+else
+  cat "$T/log" >&2; fail "prebuilt_icon: assembly read the catalog's PNGs"
+fi
 
 cp -R "$T/src" "$T/src2"
 mkdir -p "$T/src2/Media.xcassets/Extra.imageset"; echo '{}' > "$T/src2/Media.xcassets/Extra.imageset/Contents.json"

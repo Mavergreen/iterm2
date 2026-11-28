@@ -100,24 +100,6 @@ if(NOT "${ITERM_CANDIDATE}" STREQUAL "")
   set(ITERM_CANDIDATE_VERSION "${ITERM_CANDIDATE}-candidate.${_iterm_head}")
   set(ITERM_APP_BUNDLE_ID dev.mavergreen.iterm2.candidate)
 endif()
-# spec: BUILD.md "Updates" -- the family updater, with upstream's icon (maintainer, 2026-11-08), restarts a
-#       running iTerm2 through its post-update helper once a new version is installed.
-execute_process(COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/build/make-icns.sh" "${ITERM_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/icon/iTerm2.icns"
-  RESULT_VARIABLE _iterm_rc)
-if(NOT _iterm_rc EQUAL 0)
-  message(FATAL_ERROR "build/make-icns.sh could not make the updater's icon from ${ITERM_SOURCE_DIR}")
-endif()
-mavericks_add_updater_app(
-  PRODUCT iterm2
-  PRODUCT_NAME "Mavericks iTerm2"
-  ICON "${CMAKE_BINARY_DIR}/icon/iTerm2.icns"
-  VERSION "${ITERM_PRODUCT_VERSION}"
-  CONFIRM_TITLE "Mavericks iTerm2 is up to date"
-  CONFIRM_BODY "iTerm2 restarts now; sessions that can be restored come back."
-  POST_UPDATE_HELPER "/Applications/Mavericks iTerm2.app/Contents/MacOS/restart-for-update")
-if(NOT MAVERICKS_UPDATER_BUNDLE_ID STREQUAL ITERM_UPDATER_BUNDLE_ID)
-  message(FATAL_ERROR "the updater is ${MAVERICKS_UPDATER_BUNDLE_ID} but patch 0004 launches ${ITERM_UPDATER_BUNDLE_ID}")
-endif()
 
 # spec: BUILD.md "Updates" -- the family updater's post-update helper, shipped in the app's MacOS/.
 add_executable(restart-for-update "${CMAKE_CURRENT_SOURCE_DIR}/product/restart-for-update.m")
@@ -136,5 +118,19 @@ iterm_add_bundle(
   CANDIDATE_VERSION "${ITERM_CANDIDATE_VERSION}"
   HOST_COMPILER "${ITERM_CLANG22_COMPILER}"
   OUTPUT_DIR "${CMAKE_BINARY_DIR}/resource-inputs")
+# spec: BUILD.md "Updates" -- the family updater, with upstream's icon (maintainer, 2026-11-08): its prebuilt
+#       AppIcon.icns, which iterm_add_bundle has just extracted (INGREDIENTS.md "Deviations"); it restarts a
+#       running iTerm2 through its post-update helper once a new version is installed.
+mavericks_add_updater_app(
+  PRODUCT iterm2
+  PRODUCT_NAME "Mavericks iTerm2"
+  ICON "${ITERM_COMPILED_RESOURCES_DIR}/AppIcon.icns"
+  VERSION "${ITERM_PRODUCT_VERSION}"
+  CONFIRM_TITLE "Mavericks iTerm2 is up to date"
+  CONFIRM_BODY "iTerm2 restarts now; sessions that can be restored come back."
+  POST_UPDATE_HELPER "/Applications/Mavericks iTerm2.app/Contents/MacOS/restart-for-update")
+if(NOT MAVERICKS_UPDATER_BUNDLE_ID STREQUAL ITERM_UPDATER_BUNDLE_ID)
+  message(FATAL_ERROR "the updater is ${MAVERICKS_UPDATER_BUNDLE_ID} but patch 0004 launches ${ITERM_UPDATER_BUNDLE_ID}")
+endif()
 # spec: BUILD.md "Updates" -- the updater ships with the app, so building the app builds it
 add_dependencies(iTerm2-app ${MAVERICKS_UPDATER_TARGET})

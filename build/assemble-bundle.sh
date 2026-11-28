@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- makes the icon with iconutil and edits Info.plist with plutil (both on 10.9).
+# platform: macOS-only -- edits Info.plist with plutil (on 10.9 too).
 #   usage: assemble-bundle.sh [--candidate CVERSION] OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER RESOURCES_DIR [STAND_INS]
 #          Assembles iTerm2.app at OUT_APP (which must not exist) from explicit inputs only:
 #            - APP_EXE as Contents/MacOS/iTerm2, RESTART_HELPER as Contents/MacOS/restart-for-update (the
@@ -8,8 +8,8 @@
 #            - each RESOURCES_DIR/compiled.tsv destination from COMPILED_DIR (B3's verified extraction of
 #              the release's nibs and model), and each RESOURCES_DIR/app-resources.tsv file from SOURCE_DIR
 #              (RESOURCES_DIR is the inputs' ITERM_RESOURCES_DIR: resources/, or a candidate's own);
-#            - Contents/Resources/iTerm2.icns, made by iconutil from Media.xcassets/AppIcon.appiconset;
-#              a catalog holding anything else is refused, never dropped (no actool here);
+#            - Contents/Resources/iTerm2.icns, a copy of upstream's prebuilt AppIcon.icns (a compiled.tsv member);
+#              a source asset catalog holding more than AppIcon is refused, never dropped (no actool here);
 #            - COLORPICKER_FRAMEWORK (the rebuilt one) as Contents/Frameworks/ColorPicker.framework;
 #            - each of STAND_INS (colon-separated: the Recaulk stand-in dylibs APP_EXE loads, each
 #              @rpath/lib<name>.dylib) in Contents/Frameworks, 0755;
@@ -56,10 +56,13 @@ done || die "a compiled resource is missing from $COMPILED"
 tail -n +2 "$RES/app-resources.tsv" | while IFS="$TAB" read -r s d; do
   cp "$SRC/$s" "$A/Resources/$d" || exit 1
 done || die "a listed source resource is missing from $SRC"
-sh "$REPO_ROOT/build/make-icns.sh" "$SRC" "$A/Resources/iTerm2.icns" || die "no iTerm2.icns"
-# spec: BUILD.md "Resources and the bundle" -- the compiled MainMenu nib names the asset-catalog image
-#       AppIcon, which this bundle carries as AppIcon.icns, upstream's own icon again
-cp "$A/Resources/iTerm2.icns" "$A/Resources/AppIcon.icns"
+# spec: INGREDIENTS.md "Deviations" -- the icon is upstream's prebuilt AppIcon.icns, which the compiled MainMenu
+#       nib names, and also iTerm2.icns, Info.plist's CFBundleIconFile; the catalog check stays, so an image
+#       upstream adds to the catalog is refused rather than missing from the bundle
+[ "$(ls "$SRC/Media.xcassets" | tr '\n' ' ')" = "AppIcon.appiconset Contents.json " ] \
+  || die "the asset catalog holds more than AppIcon ($(ls "$SRC/Media.xcassets" | tr '\n' ' ')); this build carries only the app icon"
+[ -s "$A/Resources/AppIcon.icns" ] || die "no AppIcon.icns among the compiled resources (compiled.tsv)"
+cp "$A/Resources/AppIcon.icns" "$A/Resources/iTerm2.icns"
 cp -R "$FW" "$A/Frameworks/ColorPicker.framework"
 old_ifs=$IFS; IFS=:
 for lib in $STAND_INS; do
