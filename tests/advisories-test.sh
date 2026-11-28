@@ -4,6 +4,8 @@
 #       status is checked against the prepared source: an absent feature's marker must not appear, a
 #       guarding check's marker must stay, a fix's patch must be applied. An upstream bump that brings
 #       a feature in, or drops a guard or a fix, fails here and names the advisory.
+# usage: advisories-test.sh [CANDIDATE_DIR] -- the shipping pins, patches/ and security/advisories.tsv, or a
+#        candidate's (candidates/<version>: its pins, its patches/ and its advisories.tsv); fixtures are shared
 set -eu
 REPO_ROOT=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d "${TMPDIR:-/tmp}/iterm-advisories-test.XXXXXX")
@@ -11,20 +13,23 @@ trap 'rm -rf "$T"' EXIT
 fails=0
 fail() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
 . "$REPO_ROOT/build/msc.sh"
-L="$REPO_ROOT/security/advisories.tsv"
+PINS=$REPO_ROOT; PATCHES=$REPO_ROOT/patches; L="$REPO_ROOT/security/advisories.tsv"
+if [ "$#" -eq 1 ]; then
+  PINS=$(CDPATH= cd "$1" && pwd); PATCHES=$PINS/patches; L=$PINS/advisories.tsv
+fi
 TAB=$(printf '\t')
 
 [ -f "$L" ] || { echo "advisories-test: no security/advisories.tsv" >&2; exit 1; }
 [ "$(head -1 "$L")" = "$(printf 'id\tfixed_in\tfeature\tstatus\tmarker\tpatch')" ] || fail "advisories.tsv header"
-v() { sed -n "s/^$1=//p" "$REPO_ROOT/components/iterm2/version"; }
+v() { sed -n "s/^$1=//p" "$PINS/components/iterm2/version"; }
 sh "$SHIPYARD_SCRIPTS/fetch_pinned_source.sh" "$(v REPO)" "$(v DIGEST)" "$(v SHA256)" "$T/src" 2>/dev/null \
   || { echo "advisories-test: the pinned source did not fetch" >&2; exit 1; }
-sh "$SHIPYARD_SCRIPTS/apply_patches.sh" "$T/src" "$REPO_ROOT/patches" >/dev/null 2>&1 \
-  || { echo "advisories-test: patches/ does not apply" >&2; exit 1; }
+sh "$SHIPYARD_SCRIPTS/apply_patches.sh" "$T/src" "$PATCHES" >/dev/null 2>&1 \
+  || { echo "advisories-test: $PATCHES does not apply" >&2; exit 1; }
 
 check() { # LEDGER [FIXTURES_DIR [PATCHES_DIR]]
   F=${2:-$REPO_ROOT/security/fixtures}
-  P=${3:-$REPO_ROOT/patches}
+  P=${3:-$PATCHES}
   tail -n +2 "$1" | while IFS="$TAB" read -r id fixed feature status marker patch; do
     [ -n "$id" ] && [ -n "$fixed" ] && [ -n "$feature" ] || { echo "$id: a row needs id, fixed_in and feature"; continue; }
     case "$status" in
@@ -69,6 +74,12 @@ if fixed CVE-2023-46300; then
   first_statement "$T/src/sources/PTYSession.m" '- (void)tmuxInitialCommandDidCompleteSuccessfully {' \
     | grep -q '^ *\[_tmuxController sendControlC\];$' \
     || fail "CVE-2023-46300: Control-C is not the first thing sent when tmux integration starts"
+fi
+# spec: SECURITY.md CVE-2023-46301 -- a cancelled upload sends Control-C, never a reply ending in a newline
+if fixed CVE-2023-46301; then
+  ! grep -q '@"abort\\n"' "$T/src/sources/PTYSession.m" || fail "CVE-2023-46301: a cancelled upload still types abort and a newline"
+  awk '/^- \(void\)screenRequestUpload:/ { on = 1 } on { print } on && /^}/ { exit }' "$T/src/sources/PTYSession.m" \
+    | grep -q 'stringWithLongCharacter:3' || fail "CVE-2023-46301: a cancelled upload does not send Control-C"
 fi
 if fixed CVE-2015-9231; then
   [ ! -e "$T/src/sources/AsyncHostLookupController.m" ] && [ ! -e "$T/src/sources/AsyncHostLookupController.h" ] \

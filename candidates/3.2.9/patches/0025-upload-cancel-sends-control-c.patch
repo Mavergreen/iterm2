@@ -1,0 +1,24 @@
+Upload: a cancelled upload sends Control-C, not "abort" and a newline (CVE-2023-46301).
+
+Backported from upstream 85cbf5eb (3.4.20), "Fix ReportUpload
+vulnerability". When the user cancels the file panel that the upload
+escape sequence opens, 3.2.9 typed "abort" and a newline into the
+session, so output that requested an upload could make the shell run
+a command. It now sends Control-C. 3.2.9's writeTaskNoBroadcast has
+no reporting: argument; the rest is upstream's.
+
+--- a/sources/PTYSession.m
++++ b/sources/PTYSession.m
+@@ -8480,7 +8480,11 @@
+                                  [self.upload didUploadBytes:progress];
+                              }];
+         } else {
+-            [self writeTaskNoBroadcast:@"abort\n" encoding:NSISOLatin1StringEncoding forceEncoding:YES];
++            // Send a Control-C to cancel the command. The protocol calls to send "abort\n" but this
++            // introduces a security risk because reports must not contain newlines.
++            [self writeTaskNoBroadcast:[NSString stringWithLongCharacter:3]
++                              encoding:NSISOLatin1StringEncoding
++                         forceEncoding:YES];
+         }
+     }];
+ }

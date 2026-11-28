@@ -1,0 +1,2 @@
+// iTerm2 3.2.9 sources/iTermAPIHelper.m: a process the user did not launch is asked about before it may use the API
+    BOOL allow = [self askUserToGrantAuthForController:controller isReauthorization:reauth remember:&remember];

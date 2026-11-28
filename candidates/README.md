@@ -81,7 +81,7 @@ with upstream and the support-directory migration (0006), tmux never splicing se
 telnet: links taking plain names only (0012), every nib loading with no class substituted but one inert, view
 setup without `viewDidLoad` (0023), the password manager and the tab bar (0020, 0022), and VoiceOver (0024). The
 four 10.10 accessibility setters that stopped the first launch on 2026-11-24 are Recaulk's since 20261125.1.
-`tests/identity-test.sh` holds 3.2.9 to the shipping app's identity rules. A candidate build is its own app (`dev.mavergreen.iterm2.candidate`, `Mavericks iTerm2 Candidate`, version `3.2.9-candidate.<commit>`), so it can be run by hand beside the installed app (2026-11-28).
+`tests/identity-test.sh` holds 3.2.9 to the shipping app's identity rules. A candidate build is its own app (`dev.mavergreen.iterm2.candidate`, `Mavericks iTerm2 Candidate`, version `3.2.9-candidate.<commit>`), so it can be run by hand beside the installed app (2026-11-28). Its security ledger is `candidates/3.2.9/advisories.tsv` (SECURITY.md "The 3.2.9 candidate"): patch 0025 backports the upload fix (CVE-2023-46301), and patch 0027 makes the downloadable Python runtime unavailable, saying why (driver `python-runtime-unavailable`).
 
 What plan 3 ("3.2.9 replaces 3.0.15") must still show:
 
@@ -89,7 +89,6 @@ What plan 3 ("3.2.9 replaces 3.0.15") must still show:
 - the drivers that need a window server (`nib-load`, `view-appearance`, `tab-bar-accessibility`, `voiceover`)
   run in the release's 10.9 guest, or are declared as not run there;
 - a cross build on a modern Mac, and CI;
-- `security/advisories.tsv` triaged against 3.2.9 (its Python API is new);
 - an upgrade from 3.0.15-mavericks preferences, profiles and arrangements, with a backup first;
 - the strict compatibility guard, once Drydock credits Recaulk's stand-in class;
 - the maintainer's decision to move the shipping pins, and the release it dispatches.

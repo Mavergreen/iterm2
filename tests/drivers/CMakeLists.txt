@@ -29,6 +29,12 @@ if(TARGET driver-support-migration)
   target_link_options(driver-support-migration PRIVATE
     "SHELL:-Wl,-sectcreate,__TEXT,__info_plist,${CMAKE_CURRENT_SOURCE_DIR}/support-migration-Info.plist")
 endif()
+# spec: SECURITY.md "The 3.2.9 candidate" -- the downloader finds its support directory by CFBundleName, so the
+#       Python runtime driver has one of its own, never the app's
+if(TARGET driver-python-runtime-unavailable)
+  target_link_options(driver-python-runtime-unavailable PRIVATE
+    "SHELL:-Wl,-sectcreate,__TEXT,__info_plist,${CMAKE_CURRENT_SOURCE_DIR}/python-runtime-unavailable-Info.plist")
+endif()
 # spec: BUILD.md "Resources and the bundle" -- the nib and view drivers load the nibs of the app this build assembled
 foreach(t driver-nib-load driver-view-appearance)
   if(TARGET ${t})
