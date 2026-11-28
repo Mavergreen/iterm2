@@ -64,7 +64,7 @@ VoiceOver reads 3.2.9 on 10.9 as it reads 3.0.15 (driver `voiceover`, against 3.
 `tests/fixtures/voiceover-3.0.15.tsv`, recorded by the same driver on the 3.0.15 build). 10.9's VoiceOver asks
 through the attribute API (`accessibilityAttributeNames`, `accessibilityAttributeValue:`), and 3.2.9's terminal
 and tab bar answer only the 10.10 properties; patch 0024 has Recaulk's accessibility bridge (Recaulk
-20261127.1) answer the one from the other for both, before any window. The tab bar's elements derive from
+20261127.1 and later) answer the one from the other for both, before any window. The tab bar's elements derive from
 Recaulk's `RecaulkAccessibilityElement`, which stands in for 10.10's NSAccessibilityElement on 10.9 and is
 AppKit's own class later; the app links and carries `libRecaulkAppKit.dylib` for it (row `STAND_INS`). Each
 tab is named by AXDescription, as upstream names it on every macOS, where 3.0.15 used AXTitle; VoiceOver

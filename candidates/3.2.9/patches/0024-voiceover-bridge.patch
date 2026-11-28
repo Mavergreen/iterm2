@@ -15,7 +15,7 @@ PSMTabBarCell's tab and close-button elements derive from Recaulk's
 RecaulkAccessibilityElement, not NSAccessibilityElement, which 10.9 lacks:
 on 10.10 and later Recaulk re-parents it onto AppKit's class, and on 10.9
 it stands in, so the tab bar has its three titled tabs on every macOS.
-Recaulk installs no header for it yet; PSMTabBarCell.h declares what it sends.
+PSMTabBarCell.h takes its declaration from <recaulk/accessibility-element.h>.
 
 --- a/sources/iTermApplicationDelegate.h
 +++ b/sources/iTermApplicationDelegate.h
@@ -55,27 +55,18 @@ Recaulk installs no header for it yet; PSMTabBarCell.h declares what it sends.
      [[NSUserDefaults standardUserDefaults] registerDefaults:@{ @"NSApplicationCrashOnExceptions": @YES }];
 --- a/ThirdParty/PSMTabBarControl/source/PSMTabBarCell.h
 +++ b/ThirdParty/PSMTabBarControl/source/PSMTabBarCell.h
-@@ -13,6 +13,19 @@
+@@ -13,6 +13,10 @@
  @class PSMTabBarControl;
  @protocol PSMTabStyle;
  
 +// Recaulk's NSAccessibilityElement (libRecaulkAppKit.dylib, which the app carries): on 10.10 and later
-+// it is AppKit's own class; on 10.9, which has none, it stands in. Recaulk installs no header for it yet,
-+// so the methods this control sends are declared here.
-+@interface RecaulkAccessibilityElement : NSObject <NSAccessibilityElement>
-++ (id)accessibilityElementWithRole:(NSString *)role frame:(NSRect)frame label:(NSString *)label parent:(id)parent;
-+- (void)accessibilityAddChildElement:(RecaulkAccessibilityElement *)childElement;
-+@property NSRect accessibilityFrameInParentSpace;
-+@property (copy) NSString *accessibilityLabel;
-+@property (copy) NSString *accessibilityRole;
-+@property (copy) NSArray *accessibilityChildren;
-+@end
-+
++// it is AppKit's own class; on 10.9, which has none, it stands in.
++#import <recaulk/accessibility-element.h>
 +
  @protocol PSMTabBarControlProtocol <NSObject>
  - (void)tabClick:(id)sender;
  - (void)closeTabClick:(id)sender;
-@@ -51,7 +64,7 @@
+@@ -51,7 +55,7 @@
  @property(nonatomic, readonly) float desiredWidthOfCell;
  @property(nonatomic, readonly) id<PSMTabStyle> style;
  @property(nonatomic, assign) NSLineBreakMode truncationStyle;  // How to truncate title.

@@ -320,6 +320,9 @@ function(iterm_add_targets)
     foreach(l IN LISTS R_LINK)
       target_link_libraries(${t} PRIVATE ${l})
     endforeach()
+    if(R_STAND_INS)
+      set(stand_ins ON)
+    endif()
     _iterm_link_system(${t} "${A_SDK}")
     foreach(d IN LISTS R_DEPENDS)
       add_dependencies(${t} ${d})
@@ -329,4 +332,16 @@ function(iterm_add_targets)
                                     IDS ${ITERM_METADATA_IDS} OUTPUT_DIR "${A_METADATA_DIR}")
     endif()
   endforeach()
+  # spec: Recaulk README.md "Stand-in classes" -- a stand-in's header is <recaulk/...> under Recaulk's
+  #       include/recaulk; every target of a table that links one sees it, since the app's libraries
+  #       compile the sources that use the class
+  # platform: that directory also overlays SDK headers (sys/...), which the compiler's own configuration
+  #           orders; searched after the system directories, it adds only what they lack
+  if(stand_ins)
+    get_filename_component(recaulk "${ITERM_RECAULK_RECIPES}" DIRECTORY)
+    get_filename_component(recaulk "${recaulk}/../.." ABSOLUTE)
+    foreach(t IN LISTS ITERM_TARGETS)
+      target_compile_options(${t} PRIVATE "SHELL:-idirafter \"${recaulk}/include/recaulk\"")
+    endforeach()
+  endif()
 endfunction()
