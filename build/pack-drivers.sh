@@ -4,7 +4,8 @@
 #          Packs BUILD_DIR's driver tests for the 10.9 guest, where a cross build's x86_64 drivers can run:
 #          every tests/drivers/driver-* executable, with ColorPicker.framework and the row's Recaulk stand-in
 #          dylibs (BUILD_DIR/stand-ins.txt; they load both from beside themselves), image_decoder, its sandbox profile and the sample PNG, as the image-decoder driver
-#          expects. Build the drivers target first.
+#          expects, and window-server.txt, the table's drivers that need a window server (build/run-packed-drivers.sh).
+#          Build the drivers target first.
 set -eu
 [ "$#" -eq 2 ] || { echo 'usage: pack-drivers.sh BUILD_DIR OUT_TAR' >&2; exit 2; }
 B=$1; OUT=$2
@@ -19,6 +20,8 @@ for f in image_decoder image_decoder.sb; do [ -f "$d/$f" ] || { echo "pack-drive
 w=$(mktemp -d "${TMPDIR:-/tmp}/pack-drivers.XXXXXX")   # platform: 10.9 BSD mktemp requires a template
 trap 'rm -rf "$w"' EXIT
 [ -d "$B/ColorPicker.framework" ] || { echo "pack-drivers: no $B/ColorPicker.framework" >&2; exit 1; }
+[ -f "$d/window-server.txt" ] || { echo "pack-drivers: no $d/window-server.txt; configure the build again" >&2; exit 1; }
+cp "$d/window-server.txt" "$w/"
 cp "$d"/driver-* "$d/image_decoder" "$d/image_decoder.sb" "$src/images/BigArrow.png" "$w/"
 cp -R "$B/ColorPicker.framework" "$w/"
 [ -f "$B/stand-ins.txt" ] || { echo "pack-drivers: no $B/stand-ins.txt; configure the build again" >&2; exit 1; }

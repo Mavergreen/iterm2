@@ -94,6 +94,10 @@ for c in "$REPO_ROOT"/candidates/*/; do
     for drv in $drvs; do
       [ -f "$REPO_ROOT/tests/drivers/$drv-driver.m" ] || fail "table_driver_has_source: $name names driver $drv"
     done
+    # spec: INGREDIENTS.md "Conformance deviations" on-target:gui -- a window-server driver is a table driver
+    for ws in $(awk '/^set\(ITERM_TABLE_WINDOW_SERVER_DRIVERS/ { f = 1 } f { print } f && /\)/ { exit }' "$t" | sed 's/#.*//; s/set(ITERM_TABLE_WINDOW_SERVER_DRIVERS//; s/)//; s/""//g'); do
+      printf '%s\n' $drvs | grep -qx "$ws" || fail "window_server_driver_in_table: $name declares $ws, not a table driver"
+    done
   fi
 done
 # spec: plan 2026-11-22-iterm2-3.2.9-compiles Task 5 -- a candidate links for 10.9: given a configured candidate

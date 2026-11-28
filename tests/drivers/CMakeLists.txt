@@ -13,6 +13,16 @@ foreach(d IN LISTS ITERM_TABLE_DRIVERS)
   endif()
   iterm_add_driver(${d} ${d}-driver.m ${extra})
 endforeach()
+# spec: INGREDIENTS.md "Conformance deviations" on-target:gui -- the table's window-server drivers are table
+#       drivers, and build/pack-drivers.sh packs their names for the guest (build/run-packed-drivers.sh)
+set(_iterm_ws "")
+foreach(d IN LISTS ITERM_TABLE_WINDOW_SERVER_DRIVERS)
+  if(NOT d IN_LIST ITERM_TABLE_DRIVERS)
+    message(FATAL_ERROR "window-server driver ${d} is not a table driver (${ITERM_TARGETS_FILE})")
+  endif()
+  string(APPEND _iterm_ws "${d}\n")
+endforeach()
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/window-server.txt" "${_iterm_ws}")
 # spec: BUILD.md "Identity and coexistence" -- the migration driver needs a CFBundleName of its own, which a
 #       bare executable reads from its __TEXT,__info_plist section
 if(TARGET driver-support-migration)

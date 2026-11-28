@@ -30,6 +30,8 @@ set(ITERM_METADATA_IDS
 # The driver tests this build runs, each tests/drivers/<name>-driver.m (tests/drivers/CMakeLists.txt).
 set(ITERM_TABLE_DRIVERS smoke tmux-control-c tmux-injection support-directory url-command scp-failure
   restart-for-update updater-preferences image-decoder)
+# spec: INGREDIENTS.md "Conformance deviations" on-target:gui -- none of 3.0.15's drivers needs a window server
+set(ITERM_TABLE_WINDOW_SERVER_DRIVERS "")
 set(ITERM_TARGETS iTerm2 iTerm2Shared SSKeychain image_decoder)
 set(ITERM_ROW_iTerm2
   KIND executable  EXPORT_PREFIX ITERM2  ARC OFF  PREFIX_HEADER ""
