@@ -30,6 +30,8 @@ function(iterm_add_bundle)
     EXPECT_VERSION "${A_UPSTREAM_VERSION}"
     HOST_COMPILER "${A_HOST_COMPILER}"
     OUTPUT_DIR "${A_OUTPUT_DIR}")
+  # The caller's updater takes the app icon from here (INGREDIENTS.md "Deviations").
+  set(ITERM_COMPILED_RESOURCES_DIR "${compiled}" PARENT_SCOPE)
   set(app "${CMAKE_BINARY_DIR}/iTerm2.app")
   cmake_parse_arguments(R "" "${_ITERM_ROW_ONE}" "${_ITERM_ROW_MANY}" ${ITERM_ROW_iTerm2})
   set(stand_ins "")

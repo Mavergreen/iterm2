@@ -62,7 +62,7 @@ for c in "$REPO_ROOT"/candidates/*/; do
         || fail "candidate_resources_well_formed: $name compiled.tsv header"
       tail -n +2 "$r/compiled.tsv" | awk -F'\t' '$1 != $2 || $3 != "file" || $4 !~ /^[0-9]+$/ || $5 !~ /^[0-9a-f]{64}$/' | grep -q . \
         && fail "candidate_resources_well_formed: $name has a compiled.tsv row that is not member=destination, file, bytes, SHA-256"
-      for m in Model.momd/Model.mom Model.momd/VersionInfo.plist; do
+      for m in Model.momd/Model.mom Model.momd/VersionInfo.plist AppIcon.icns; do
         cut -f1 "$r/compiled.tsv" | grep -qx "$m" || fail "candidate_resources_well_formed: $name compiled.tsv has no $m"
       done
       pairs=$(grep -o '"nib": "[^"]*", "nib_sha256": "[0-9a-f]*"' "$r/source-contract.json" \
