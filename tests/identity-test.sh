@@ -34,6 +34,11 @@ for m in '- (NSString *)applicationSupportDirectory {' '- (NSString *)legacyAppl
     || fail "identity: the support directory follows CFBundleName ($m)"
 done
 
+# spec: BUILD.md "Identity and coexistence" -- the password manager's accounts are keychain items under one service name,
+#       which no upgrade migrates or backs up, so every version keeps 3.0.15's
+grep -q '^static NSString \*const kServiceName = @"iTerm2";$' "$S/iTermPasswordManagerWindowController.m" \
+  || fail "identity: the password manager's keychain service is 3.0.15's (iTerm2)"
+
 # spec: BUILD.md "Identity and coexistence" -- each allowed use is pinned by file and exact line, so a
 #       new use in an allowlisted file still fails
 [ -f "$ALLOWED" ] || { echo "identity-test: no allowlist $ALLOWED" >&2; exit 1; }

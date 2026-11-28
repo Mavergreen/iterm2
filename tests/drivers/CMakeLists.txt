@@ -29,6 +29,17 @@ if(TARGET driver-support-migration)
   target_link_options(driver-support-migration PRIVATE
     "SHELL:-Wl,-sectcreate,__TEXT,__info_plist,${CMAKE_CURRENT_SOURCE_DIR}/support-migration-Info.plist")
 endif()
+# spec: README.md "Going back to 3.0.15" -- the upgrade drivers save and read settings in preferences domains and support
+#       directories of their own, never the app's
+if(TARGET driver-upgrade)
+  target_compile_definitions(driver-upgrade PRIVATE "ITERM_DRIVER_UPGRADE_FIXTURE=\"${PROJECT_SOURCE_DIR}/tests/fixtures/upgrade-3.0.15\"")
+endif()
+foreach(d upgrade-fixture upgrade)
+  if(TARGET driver-${d})
+    target_link_options(driver-${d} PRIVATE
+      "SHELL:-Wl,-sectcreate,__TEXT,__info_plist,${CMAKE_CURRENT_SOURCE_DIR}/${d}-Info.plist")
+  endif()
+endforeach()
 # spec: SECURITY.md "The 3.2.9 candidate" -- the downloader finds its support directory by CFBundleName, so the
 #       Python runtime driver has one of its own, never the app's
 if(TARGET driver-python-runtime-unavailable)

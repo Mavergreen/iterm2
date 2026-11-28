@@ -181,10 +181,10 @@ grep -q 'set(ITERM_COMPAT_ALLOW_SELECTORS "${ITERM_COMPAT_ALLOW_SELECTORS}" CACH
   || fail "compat_allow_selectors_reach_record_build: CMakeLists.txt does not cache them"
 # spec: BUILD.md "Targets" -- a table names every driver its build runs; 3.0.15 runs them all, and so does
 #       3.2.9, which adds support-migration and python-runtime-unavailable
-grep -q '^DRIVERS: smoke;tmux-control-c;scp-failure;restart-for-update;updater-preferences;image-decoder;metal-unavailable;support-directory;support-migration;tmux-injection;url-command;nib-load;view-appearance;password-manager-auth;tab-bar-accessibility;voiceover;python-runtime-unavailable$' "$T/table.txt" \
+grep -q '^DRIVERS: smoke;tmux-control-c;scp-failure;restart-for-update;updater-preferences;image-decoder;metal-unavailable;support-directory;support-migration;tmux-injection;url-command;nib-load;view-appearance;password-manager-auth;tab-bar-accessibility;voiceover;python-runtime-unavailable;upgrade$' "$T/table.txt" \
   || fail "candidate_table_drivers: $(grep '^DRIVERS' "$T/table.txt")"
 printf 'include("%s")\nmessage("${ITERM_TABLE_DRIVERS}")\n' "$REPO_ROOT/cmake/targets/3.0.15.cmake" > "$T/read-ship-drv.cmake"
-[ "$("$CMAKE" -P "$T/read-ship-drv.cmake" 2>&1)" = "smoke;tmux-control-c;tmux-injection;support-directory;url-command;scp-failure;restart-for-update;updater-preferences;image-decoder" ] \
+[ "$("$CMAKE" -P "$T/read-ship-drv.cmake" 2>&1)" = "smoke;tmux-control-c;tmux-injection;support-directory;url-command;scp-failure;restart-for-update;updater-preferences;image-decoder;upgrade-fixture" ] \
   || fail "shipping_table_drivers: 3.0.15 runs $("$CMAKE" -P "$T/read-ship-drv.cmake" 2>&1)"
 grep -q '^iterm_add_driver(\(smoke\|scp-failure\|url-command\)' "$REPO_ROOT/tests/drivers/CMakeLists.txt" && fail "drivers_from_table: tests/drivers/CMakeLists.txt still names a driver itself"
 grep -q '^COLORPICKER: iTerm2Shared;iTerm2SharedARC;iTerm2$' "$T/table.txt" || fail "candidate_table_colorpicker_targets: $(grep COLORPICKER "$T/table.txt")"
