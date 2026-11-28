@@ -335,8 +335,10 @@ function(iterm_add_targets)
   # spec: Recaulk README.md "Stand-in classes" -- a stand-in's header is <recaulk/...> under Recaulk's
   #       include/recaulk; every target of a table that links one sees it, since the app's libraries
   #       compile the sources that use the class
-  # platform: that directory also overlays SDK headers (sys/...), which the compiler's own configuration
-  #           orders; searched after the system directories, it adds only what they lack
+  # platform: that directory also overlays SDK headers (sys/...), and clang22 already carries its bundled
+  #           Recaulk's copy of them; a second copy first breaks the SDK's sys/cdefs.h, because the overlays'
+  #           include_next sits inside their guards. Searched after the system directories, it adds only
+  #           what they lack (INGREDIENTS.md "Deviations").
   if(stand_ins)
     get_filename_component(recaulk "${ITERM_RECAULK_RECIPES}" DIRECTORY)
     get_filename_component(recaulk "${recaulk}/../.." ABSOLUTE)
