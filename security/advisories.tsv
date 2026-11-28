@@ -10,3 +10,5 @@ CVE-2025-22275	3.5.11	SSH integration logs session input and output on the remot
 CVE-2019-19022	after 3.3.6	search history saved in the preferences file	absent	NoSyncSearchHistory	-
 CVE-2026-41253	3.6.10	SSH integration accepts its conductor protocol from any terminal output	absent	iTermConductor	-
 ITERM2-URL-SCHEME	after 3.0.15	ssh:, telnet: and x-man-page: links become a session command	fixed	-	0012-url-links-plain-names-only.patch
+CVE-2023-46321	3.5.0	an x-man-page: link passes man an option that runs a command	absent	toShowManPage	-
+CVE-2023-46322	3.5.0	an ssh: link passes ssh an option that writes a file	fixed	-	0012-url-links-plain-names-only.patch

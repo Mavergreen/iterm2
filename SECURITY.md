@@ -25,7 +25,19 @@ Each marker's `security/fixtures/<id>.txt` is an excerpt of what the feature loo
 | CVE-2025-22275 | 3.5.11 | SSH integration logs session input and output on the remote host | absent: 3.0.15 has no SSH integration |
 | CVE-2019-19022 | after 3.3.6 | search history is saved in the preferences file, which people publish with their dotfiles | absent: 3.0.15 keeps no search history (only the case and regex settings; the search string goes to the system Find pasteboard) |
 | CVE-2026-41253 | 3.6.10 | SSH integration accepts its conductor protocol from any terminal output, so printing a file can run code | absent: 3.0.15 has no SSH integration |
+| CVE-2023-46321 | 3.5.0 | an `x-man-page:` link passes `man` an option (`-P`) that runs a command | absent: neither 3.0.15 nor the 3.2.9 candidate handles `x-man-page:` links itself (upstream added that later) |
+| CVE-2023-46322 | 3.5.0 | an `ssh:` link passes `ssh` an option (`-E`) that writes a file | fixed: `patches/0012` (and the 3.2.9 candidate's) refuses a user or host that is not a plain name; see ITERM2-URL-SCHEME |
 | ITERM2-URL-SCHEME | after 3.0.15 | `ssh:` and `telnet:` links put their user and host into the command unchecked, so a link can pass `ssh` an option that runs code | fixed: `patches/0012` refuses a user or host that is not a plain name, as upstream's `168d0eee0f` and `ad73877882` do, both where it builds the `ssh`/`telnet` command and where a profile's custom command takes `$$HOST$$` and `$$USER$$`; the link's other parts are shell-escaped there; the 3.2.9 candidate's `candidates/3.2.9/patches/0012` does the same, where 3.2.9 checked only ssh links and without the leading-character rule |
+
+## The 3.2.9 candidate
+
+`candidates/3.2.9/advisories.tsv` is the same ledger against the 3.2.9 candidate's pins and patches (`sh tests/advisories-test.sh candidates/3.2.9`). It differs from 3.0.15's where 3.2.9 differs:
+
+| Advisory | At 3.2.9 |
+|---|---|
+| CVE-2015-9231 | absent: upstream removed the lookup in 3.1.1 |
+| CVE-2023-46301 | fixed: 3.2.9 has the upload escape sequence, and `candidates/3.2.9/patches/0025` backports upstream's fix: a cancelled upload sends Control-C instead of `abort` and a newline |
+| ITERM2-PYTHON-API | guarded: 3.2.9's Python API is off by default (an experimental advanced setting) and listens only on the loopback interface; a process the user did not launch from iTerm2 is asked about before it may connect. Its downloadable Python runtime is unavailable on this product (`candidates/3.2.9/patches/0027`): upstream's manifest is now a list, which 3.2.9 cannot read, so the download could only fail |
 
 ## Reporting a problem
 

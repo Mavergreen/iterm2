@@ -1,0 +1,75 @@
+Python API: the downloadable runtime is unavailable on Mavericks, and says so.
+
+iTerm2 3.2.9 downloads its Python runtime by reading
+iterm2.com/downloads/pyenv/manifest.json as one dictionary. Upstream
+now publishes that file as a list of runtimes, so a 3.2.9 download
+could only fail, after a download window. Asking for the runtime
+(Scripts menu, the API's script launcher, the update check at launch)
+now shows an alert saying why, reaches no network, and starts no
+download. The caller's completion is never called, so nothing goes on
+as if a runtime had arrived. The API server itself is unchanged: off
+by default, loopback only, and it asks the user before a process it
+did not launch may connect (SECURITY.md, ITERM2-PYTHON-API).
+
+--- a/sources/iTermPythonRuntimeDownloader.h
++++ b/sources/iTermPythonRuntimeDownloader.h
+@@ -21,6 +21,9 @@
+ 
+ + (instancetype)sharedInstance;
+ 
++// Mavericks iTerm2: why the downloadable Python runtime is unavailable on this product.
++- (NSString *)runtimeUnavailableReason;
++
+ // This downloads if any version is already installed and there's a newer version available.
+ - (void)upgradeIfPossible;
+ 
+--- a/sources/iTermPythonRuntimeDownloader.m
++++ b/sources/iTermPythonRuntimeDownloader.m
+@@ -7,6 +7,8 @@
+ 
+ #import "iTermPythonRuntimeDownloader.h"
+ 
++#import <AppKit/AppKit.h>
++
+ #import "iTermNotificationController.h"
+ #import "iTermOptionalComponentDownloadWindowController.h"
+ #import "iTermSignatureVerifier.h"
+@@ -98,7 +100,28 @@
+     return version.intValue;
+ }
+ 
++// Mavericks iTerm2: upstream's manifest (iterm2.com/downloads/pyenv/manifest.json) is now a list of
++// runtimes, and 3.2.9 reads only a single entry, so a download could only fail. Asking for the runtime
++// says so instead, reaches no network and starts no download.
++- (NSString *)runtimeUnavailableReason {
++    return @"The Python runtime that iTerm2 downloads is not available in Mavericks iTerm2 on OS X 10.9: "
++           @"iTerm2 3.2.9 cannot read the list of runtimes that iterm2.com now publishes.";
++}
++
++- (void)showRuntimeUnavailable {
++    if (![NSApp isRunning]) {
++        NSLog(@"%@", [self runtimeUnavailableReason]);
++        return;
++    }
++    NSAlert *alert = [[NSAlert alloc] init];
++    alert.messageText = @"Python Runtime Unavailable";
++    alert.informativeText = [self runtimeUnavailableReason];
++    [alert addButtonWithTitle:@"OK"];
++    [alert runModal];
++}
++
+ - (void)upgradeIfPossible {
++    return;  // Mavericks iTerm2: see runtimeUnavailableReason
+     const int installedVersion = [self installedVersion];
+     if (installedVersion == 0) {
+         return;
+@@ -112,6 +135,9 @@
+         completion();
+         return;
+     }
++    // Mavericks iTerm2: see runtimeUnavailableReason. The caller waits for a runtime that will not come.
++    [self showRuntimeUnavailable];
++    return;
+ 
+     [self createDownloadControllerIfNeededRequestingVersionGreaterThan:0];
+ 
