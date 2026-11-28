@@ -99,7 +99,9 @@ DRIVER_MAIN({
     NSArray<NSString *> *paths = [[app pathsForResourcesOfType:@"nib" inDirectory:nil]
                                   sortedArrayUsingSelector:@selector(compare:)];
     printf("  %lu nibs in %s\n", (unsigned long)paths.count, ITERM_DRIVER_APP);
-    DRIVER_EXPECT(paths.count > 0, "nib load: the app has nibs");
+    DRIVER_EXPECT(paths.count == ITERM_DRIVER_NIB_COUNT,
+                  "nib load: the app has every nib the compiled manifest lists");
+    printf("  the manifest lists %d\n", ITERM_DRIVER_NIB_COUNT);
     for (NSString *path in paths) {
         NSString *name = path.lastPathComponent.stringByDeletingPathExtension;
         NSString *expectation = [NSString stringWithFormat:@"nib %@", name];
