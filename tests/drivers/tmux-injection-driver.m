@@ -184,6 +184,14 @@ DRIVER_MAIN({
     DRIVER_EXPECT([tabColorsCommand hasPrefix:@"set -t $7 @tab_colors \"t_"] &&
                   [tabColorsCommand rangeOfString:@"run-shell"].location == NSNotFound,
                   "saved options are hex: @tab_colors, so a stored value never escapes its quotes");
+    [controller getHotkeysResponse:@"3=12,0,a,b"];
+    NSDictionary *plainHotkey = [[[controller hotkeyForWindowPane:3] copy] autorelease];
+    [controller getHotkeysResponse:[@"h_" stringByAppendingString:hex(@"3=12,0,a,b")]];
+    DRIVER_EXPECT(plainHotkey != nil && [[controller hotkeyForWindowPane:3] isEqual:plainHotkey],
+                  "legacy option values are read: @hotkeys, as the encoded form is");
+    [controller getHotkeysResponse:@"h_zz1"];
+    DRIVER_EXPECT([controller hotkeyForWindowPane:3] == nil, "a malformed encoded value reads as empty: @hotkeys");
+    [controller getHotkeysResponse:@"3=12,0,a,b"];
     [session.written removeAllObjects];
     [controller sendCommandToSetHotkeys];
     DRIVER_EXPECT([session.written.lastObject ?: @"" hasPrefix:@"set -t $7 @hotkeys \"h_"],
