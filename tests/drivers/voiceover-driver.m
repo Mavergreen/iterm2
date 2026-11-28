@@ -6,7 +6,7 @@
 #import "driver.h"
 #import <AppKit/AppKit.h>
 #include <unistd.h>
-#import "PSMTabBarControl.h"
+#import "iTermTabBarControlView.h"
 #import "PTYTextView.h"
 #import "VT100Screen.h"
 #import "VT100Terminal.h"
@@ -88,7 +88,7 @@ DRIVER_MAIN({
                                                       backing:NSBackingStoreBuffered
                                                         defer:YES] autorelease];
     NSTabView *tabView = [[[NSTabView alloc] initWithFrame:NSMakeRect(0, 0, 600, 170)] autorelease];
-    PSMTabBarControl *bar = [[[PSMTabBarControl alloc] initWithFrame:NSMakeRect(0, 170, 600, 24)] autorelease];
+    PSMTabBarControl *bar = [[[iTermTabBarControlView alloc] initWithFrame:NSMakeRect(0, 170, 600, 24)] autorelease];
     bar.tabView = tabView;
     tabView.delegate = (id<NSTabViewDelegate>)bar;
     [window.contentView addSubview:tabView];
@@ -98,6 +98,8 @@ DRIVER_MAIN({
         item.label = label;
         [tabView addTabViewItem:item];
     }
+    DRIVER_EXPECT([bar isKindOfClass:NSClassFromString(@"iTermTabBarControlView")],
+                  "voiceover: the tab bar is the class iTerm2's windows make (iTermTabBarControlView)");
     AddRows(rows, @"PSMTabBarControl", bar);
     NSArray *children = Attribute(bar, NSAccessibilityChildrenAttribute);
     NSUInteger titled = 0;
