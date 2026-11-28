@@ -1,0 +1,4 @@
+Settings Mavericks iTerm2 3.0.15 saved, through its own code: the output of the 3.0.15 driver
+upgrade-fixture (tests/drivers/upgrade-fixture-driver.m), made with
+ITERM_DRIVER_FIXTURE_OUT=tests/fixtures/upgrade-3.0.15 <3.0.15 build>/tests/drivers/driver-upgrade-fixture.
+The 3.2.9 driver upgrade seeds itself from it.
