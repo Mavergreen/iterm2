@@ -36,5 +36,11 @@ done > "$T/missing"
 want=$(sed 's/^/lib/; s/$/.dylib/' "$B/stand-ins.txt" 2>/dev/null | sort | tr '\n' ' ')
 got=$(cd "$T/p" && ls lib*.dylib 2>/dev/null | sort | tr '\n' ' ')
 [ "$got" = "$want" ] || fail "pack_stand_ins: the pack holds '$got', the row links '$want'"
+# spec: INGREDIENTS.md "Conformance deviations" on-target:gui -- the pack declares the table's window-server drivers
+inputs=$(sed -n 's/^ITERM_INPUTS_FILE:[A-Z]*=//p' "$B/CMakeCache.txt")
+table=$(sed -n 's|^set(ITERM_TARGETS_FILE \[=*\[\(.*\)\]=*\])$|\1|p' "$inputs" 2>/dev/null)
+want=$(awk '/^set\(ITERM_TABLE_WINDOW_SERVER_DRIVERS/ { f = 1 } f { print } f && /\)/ { exit }' "$table" 2>/dev/null | sed 's/#.*//; s/set(ITERM_TABLE_WINDOW_SERVER_DRIVERS//; s/)//; s/""//g' | tr ' ' '\n' | grep . | sort | tr '\n' ' ')
+got=$(sort "$T/p/window-server.txt" 2>/dev/null | tr '\n' ' ')
+[ -f "$T/p/window-server.txt" ] && [ "$got" = "$want" ] || fail "pack_window_server_list: the pack declares '$got', the table '$want'"
 [ "$fails" -eq 0 ] || { echo "pack-drivers-test: $fails failure(s)" >&2; exit 1; }
 echo "pack-drivers-test: OK"

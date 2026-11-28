@@ -13,7 +13,8 @@
 #              updater and its agent, and `mavergreen check`;
 #            - runs the app's post-update helper with no instance running: it exits 0 and launches nothing;
 #            - installs the pkg again over itself, and checks the same;
-#            - with --drivers, unpacks TAR (build/pack-drivers.sh) and runs every driver, the image
+#            - with --drivers, unpacks TAR (build/pack-drivers.sh) and runs every driver with
+#              build/run-packed-drivers.sh, which names the declared window-server ones NOT RUN; the image
 #              decoder's with the installed image_decoder and its sandbox profile beside it;
 #            - with --repo-tests, runs the repo's suite with shipyard's run-repo-tests.sh;
 #            - uninstalls with `mavergreen uninstall iterm2`, checks that nothing of it is left, and that
@@ -103,14 +104,7 @@ run_drivers() {
   d=$w/drivers; mkdir -p "$d"
   tar -xf "$drivers" -C "$d" || { echo "cannot unpack $drivers"; return 1; }
   cp "$app/Contents/Resources/image_decoder" "$app/Contents/Resources/image_decoder.sb" "$d/" || return 1
-  n=0
-  for t in "$d"/driver-*; do
-    [ -x "$t" ] || continue
-    n=$((n + 1))
-    echo "== $(basename "$t")"
-    (cd "$d" && ITERM_DRIVER_PNG="$d/BigArrow.png" "$t") || { echo "$(basename "$t") failed"; return 1; }
-  done
-  [ "$n" -gt 0 ] || { echo "no driver in $drivers"; return 1; }
+  sh "$here/run-packed-drivers.sh" "$d"
 }
 suite() { sh "$SHIPYARD_SCRIPTS/run-repo-tests.sh"; }
 uninstall() { sudo /usr/local/bin/mavergreen uninstall iterm2; }

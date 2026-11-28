@@ -37,5 +37,25 @@ run env MAVERICKS_CHECK_OS=10.9.5 MAVERICKS_CHECK_TREE="$T/none" MAVERICKS_DIST=
 [ "$rc" = 1 ] && grep -q '^FAIL verify' "$T/out" || { cat "$T/out" >&2; fail "a pkg that does not match SHA256SUMS is not a FAIL"; }
 ! grep -q '^\(PASS\|FAIL\) install' "$T/out" || fail "it went on to install after the pkg failed to verify"
 
+# spec: INGREDIENTS.md "Conformance deviations" on-target:gui -- the guest has no window server: a driver the
+#       table declares as needing one (window-server.txt in the pack) is NOT RUN, by name; any other driver
+#       that exits 77 there is a FAIL, so no coverage disappears silently
+R=$REPO_ROOT/build/run-packed-drivers.sh
+fake() { mkdir -p "$T/$1"; printf '#!/bin/sh\nexit %s\n' "$3" > "$T/$1/driver-$2"; chmod 755 "$T/$1/driver-$2"; }
+fake ws nib-load 77; fake ws smoke 0; printf 'nib-load\n' > "$T/ws/window-server.txt"
+run sh "$R" "$T/ws"
+[ "$rc" = 0 ] || { cat "$T/out" >&2; fail "window_server_declared: a declared window-server driver failed the guest"; }
+grep -q '^NOT RUN driver nib-load: needs a window server' "$T/out" || fail "window_server_declared: no NOT RUN line for nib-load"
+grep -q '^PASS driver smoke$' "$T/out" || fail "window_server_declared: smoke did not PASS"
+fake un voiceover 77; : > "$T/un/window-server.txt"
+run sh "$R" "$T/un"
+[ "$rc" = 1 ] && grep -q '^FAIL driver voiceover (exit 77)' "$T/out" || { cat "$T/out" >&2; fail "window_server_undeclared: an undeclared driver's 77 is not a FAIL"; }
+fake both a 3; fake both b 0; : > "$T/both/window-server.txt"
+run sh "$R" "$T/both"
+[ "$rc" = 1 ] && grep -q '^PASS driver b$' "$T/out" || fail "drivers_all_run: a failing driver stopped the rest"
+fake nolist smoke 0
+run sh "$R" "$T/nolist"
+[ "$rc" = 1 ] && grep -q 'no window-server.txt' "$T/out" || fail "window_server_list_required: a pack without the list was accepted"
+
 [ "$fails" -eq 0 ] || { echo "release-check-test: $fails failure(s)" >&2; exit 1; }
 echo "release-check-test: OK"
