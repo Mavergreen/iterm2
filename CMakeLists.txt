@@ -85,6 +85,21 @@ endif()
 #       <upstream>-mavericks.N, resolved from UPSTREAM_VERSION and the shipped tags.
 include(MavericksVersion)
 mavericks_resolve_version(ITERM_PRODUCT_VERSION)
+# spec: BUILD.md "Identity and coexistence" -- a candidate build is its own app: bundle id
+#       dev.mavergreen.iterm2.candidate and version <upstream>-candidate.<commit>, so running one never touches
+#       the installed app's preferences, support directory or Crash Reporter identity
+set(ITERM_APP_BUNDLE_ID dev.mavergreen.iterm2.app)
+set(ITERM_CANDIDATE_VERSION "")
+if(NOT "${ITERM_CANDIDATE}" STREQUAL "")
+  execute_process(COMMAND git -C "${CMAKE_CURRENT_SOURCE_DIR}" rev-parse --short=12 HEAD
+    OUTPUT_VARIABLE _iterm_head OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE _iterm_rc)
+  if(NOT _iterm_rc EQUAL 0 OR NOT _iterm_head MATCHES "^[0-9a-f]+$")
+    message(FATAL_ERROR "candidate ${ITERM_CANDIDATE}: no commit to name its version (git rev-parse failed)")
+  endif()
+  string(SUBSTRING "${_iterm_head}0000000000000" 0 12 _iterm_head)
+  set(ITERM_CANDIDATE_VERSION "${ITERM_CANDIDATE}-candidate.${_iterm_head}")
+  set(ITERM_APP_BUNDLE_ID dev.mavergreen.iterm2.candidate)
+endif()
 # spec: BUILD.md "Updates" -- the family updater, with upstream's icon (maintainer, 2026-11-08), restarts a
 #       running iTerm2 through its post-update helper once a new version is installed.
 execute_process(COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/build/make-icns.sh" "${ITERM_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/icon/iTerm2.icns"
@@ -108,6 +123,7 @@ endif()
 add_executable(restart-for-update "${CMAKE_CURRENT_SOURCE_DIR}/product/restart-for-update.m")
 target_link_libraries(restart-for-update PRIVATE "-framework Cocoa")
 target_compile_options(restart-for-update PRIVATE -Os)
+target_compile_definitions(restart-for-update PRIVATE "ITERM_APP_BUNDLE_ID=@\"${ITERM_APP_BUNDLE_ID}\"")
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ITermResources.cmake")
 iterm_add_bundle(
@@ -117,6 +133,7 @@ iterm_add_bundle(
   ZIP_SHA256 "${ITERM_RESOURCES_SHA256}"
   UPSTREAM_VERSION "${ITERM_UPSTREAM_VERSION}"
   VERSION "${ITERM_PRODUCT_VERSION}"
+  CANDIDATE_VERSION "${ITERM_CANDIDATE_VERSION}"
   HOST_COMPILER "${ITERM_CLANG22_COMPILER}"
   OUTPUT_DIR "${CMAKE_BINARY_DIR}/resource-inputs")
 # spec: BUILD.md "Updates" -- the updater ships with the app, so building the app builds it

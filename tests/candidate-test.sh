@@ -109,6 +109,16 @@ if [ -n "${ITERM_CANDIDATE_BUILD_DIR:-}" ]; then
   done
   grep -q '"compat": "PASS"' "$ev/evidence/findings.json" 2>/dev/null || fail "candidate_links: compat is not PASS"
   grep -q '"build_status": "PASS"' "$ev/evidence/findings.json" 2>/dev/null || fail "candidate_links: build_status is not PASS"
+  # spec: BUILD.md "Identity and coexistence" -- a candidate build carries the candidate identity, and
+  #       nothing in it names the shipping app's bundle id
+  # platform: guarded macOS-only call -- only with ITERM_CANDIDATE_BUILD_DIR, a build record-build made on a Mac
+  ci() { plutil -extract "$1" xml1 -o - "$ITERM_CANDIDATE_BUILD_DIR/iTerm2.app/Contents/Info.plist" 2>/dev/null | sed -n 's:.*<string>\(.*\)</string>.*:\1:p'; }
+  [ "$(ci CFBundleIdentifier)" = dev.mavergreen.iterm2.candidate ] || fail "candidate_identity: CFBundleIdentifier is '$(ci CFBundleIdentifier)'"
+  [ "$(ci CFBundleName)" = "Mavericks iTerm2 Candidate" ] || fail "candidate_identity: CFBundleName is '$(ci CFBundleName)'"
+  ci CFBundleShortVersionString | grep -Eqx '[0-9]+(\.[0-9]+)*-candidate\.[0-9a-f]{12}' \
+    || fail "candidate_identity: CFBundleShortVersionString is '$(ci CFBundleShortVersionString)'"
+  named=$(grep -rl dev.mavergreen.iterm2.app "$ITERM_CANDIDATE_BUILD_DIR/iTerm2.app" 2>/dev/null || :)
+  [ -z "$named" ] || fail "candidate_identity: $(echo $named) name dev.mavergreen.iterm2.app"
 fi
 # spec: plan 2026-11-22-iterm2-3.2.9-compiles Task 4 -- given a census of the candidate
 #       (ITERM_CANDIDATE_CENSUS, with ITERM_CANDIDATE_NAME, default 3.2.9), no target compiles a different number

@@ -1,6 +1,6 @@
 # First-launch smoke checklist
 
-These are the checks a person makes when Mavericks iTerm2 first runs on a 10.9 Mac beside upstream iTerm2. Phase 3's acceptance job automates them on each release's own package. The app runs from the build directory and is never installed over anything.
+These are the checks a person makes when Mavericks iTerm2 first runs on a 10.9 Mac beside upstream iTerm2. Phase 3's acceptance job automates them on each release's own package. The app runs from the build directory and is never installed over anything. A candidate build (`build/candidate.sh`) is its own app, `Mavericks iTerm2 Candidate` (`dev.mavergreen.iterm2.candidate`, version `<upstream>-candidate.<commit>`), with its own preferences and support directory, so it can run on a Mac where Mavericks iTerm2 is installed and in use.
 
 ## Before launching
 
