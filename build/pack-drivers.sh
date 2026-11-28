@@ -2,8 +2,8 @@
 # platform: host-agnostic -- packs what the build directory already holds; runs nothing
 #   usage: pack-drivers.sh BUILD_DIR OUT_TAR
 #          Packs BUILD_DIR's driver tests for the 10.9 guest, where a cross build's x86_64 drivers can run:
-#          every tests/drivers/driver-* executable, with ColorPicker.framework and the Recaulk stand-in
-#          dylibs the build directory holds (BUILD_DIR/lib*.dylib; they load both from beside themselves), image_decoder, its sandbox profile and the sample PNG, as the image-decoder driver
+#          every tests/drivers/driver-* executable, with ColorPicker.framework and the row's Recaulk stand-in
+#          dylibs (BUILD_DIR/stand-ins.txt; they load both from beside themselves), image_decoder, its sandbox profile and the sample PNG, as the image-decoder driver
 #          expects. Build the drivers target first.
 set -eu
 [ "$#" -eq 2 ] || { echo 'usage: pack-drivers.sh BUILD_DIR OUT_TAR' >&2; exit 2; }
@@ -21,6 +21,10 @@ trap 'rm -rf "$w"' EXIT
 [ -d "$B/ColorPicker.framework" ] || { echo "pack-drivers: no $B/ColorPicker.framework" >&2; exit 1; }
 cp "$d"/driver-* "$d/image_decoder" "$d/image_decoder.sb" "$src/images/BigArrow.png" "$w/"
 cp -R "$B/ColorPicker.framework" "$w/"
-for lib in "$B"/lib*.dylib; do [ -f "$lib" ] && cp "$lib" "$w/"; done
+[ -f "$B/stand-ins.txt" ] || { echo "pack-drivers: no $B/stand-ins.txt; configure the build again" >&2; exit 1; }
+while IFS= read -r s; do
+  [ -n "$s" ] || continue
+  cp "$B/lib$s.dylib" "$w/" || { echo "pack-drivers: no $B/lib$s.dylib" >&2; exit 1; }
+done < "$B/stand-ins.txt"
 COPYFILE_DISABLE=1 tar -cf "$OUT" -C "$w" .
 echo "pack-drivers: $n drivers in $OUT"
