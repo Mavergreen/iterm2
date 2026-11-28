@@ -36,6 +36,12 @@ function(iterm_add_bundle)
     list(APPEND stand_ins "${CMAKE_BINARY_DIR}/lib${s}.dylib")
   endforeach()
   string(REPLACE ";" ":" stand_ins "${stand_ins}")
+  # spec: BUILD.md "Acceptance on 10.9" -- build/pack-drivers.sh packs exactly these for the 10.9 guest
+  set(names "")
+  foreach(s IN LISTS R_STAND_INS)
+    string(APPEND names "${s}\n")
+  endforeach()
+  file(WRITE "${CMAKE_BINARY_DIR}/stand-ins.txt" "${names}")
   add_custom_target(iTerm2-app ALL
     COMMAND "${CMAKE_COMMAND}" -E rm -rf "${app}"
     COMMAND sh "${repo}/build/assemble-bundle.sh" "${app}" "${A_SOURCE_DIR}" "${compiled}"

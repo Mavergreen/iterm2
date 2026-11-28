@@ -30,5 +30,11 @@ for drv in "$T"/p/driver-*; do
   done
 done > "$T/missing"
 [ ! -s "$T/missing" ] || { cat "$T/missing" >&2; fail "a packed driver loads a library from outside the pack"; }
+# spec: BUILD.md "Acceptance on 10.9" -- the pack carries exactly the stand-ins the row links (BUILD_DIR/stand-ins.txt,
+#       written at configure), never another dylib that happens to be in the build directory
+[ -f "$B/stand-ins.txt" ] || fail "pack_stand_ins: no $B/stand-ins.txt"
+want=$(sed 's/^/lib/; s/$/.dylib/' "$B/stand-ins.txt" 2>/dev/null | sort | tr '\n' ' ')
+got=$(cd "$T/p" && ls lib*.dylib 2>/dev/null | sort | tr '\n' ' ')
+[ "$got" = "$want" ] || fail "pack_stand_ins: the pack holds '$got', the row links '$want'"
 [ "$fails" -eq 0 ] || { echo "pack-drivers-test: $fails failure(s)" >&2; exit 1; }
 echo "pack-drivers-test: OK"
