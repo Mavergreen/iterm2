@@ -35,7 +35,7 @@ for m in '- (NSString *)applicationSupportDirectory {' '- (NSString *)legacyAppl
 done
 
 # spec: BUILD.md "Identity and coexistence" -- the password manager's accounts are keychain items under one service name,
-#       which no upgrade migrates or backs up, so every version keeps 3.0.15's
+#       which no upgrade migrates, so every version keeps 3.0.15's
 grep -q '^static NSString \*const kServiceName = @"iTerm2";$' "$S/iTermPasswordManagerWindowController.m" \
   || fail "identity: the password manager's keychain service is 3.0.15's (iTerm2)"
 

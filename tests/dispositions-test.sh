@@ -4,8 +4,8 @@
 #       source once patched: 3.2.9's own notifications already go through Notification Center, and patches
 #       0018 (scp) and 0019 (updater) remove the rest, each patch touching only the files its contract lists,
 #       while the callers and the stored names (GrowlTrigger, PTYSession, the "BM Growl" key) stay
-#       byte-identical; the patch set is exactly the shipping one (0001, 0006-0008, 0010-0028); no
-#       Mavergreen identity is a literal; the nib shim stands alone.
+#       byte-identical; the patch set is exactly the shipping one (0001, 0006-0008, 0010-0025, 0027, 0028);
+#       no Mavergreen identity is a literal; the nib shim stands alone.
 set -eu
 # platform: modern macOS's en_US.UTF-8 sort ignores case and 10.9's sorts by byte; the file lists compare sorted
 export LC_ALL=C
@@ -41,10 +41,9 @@ expect='0001-image-decoder-arc-bridges.patch
 0023-view-appearance-on-mavericks.patch
 0024-voiceover-bridge.patch
 0025-upload-cancel-sends-control-c.patch
-0026-backup-before-upgrade.patch
 0027-python-runtime-unavailable.patch
 0028-hotkey-refused-not-fatal.patch'
-[ "$(cd "$REPO_ROOT/patches" && ls *.patch)" = "$expect" ] || fail "the patch set is not exactly 0001, 0006-0008 and 0010-0028"
+[ "$(cd "$REPO_ROOT/patches" && ls *.patch)" = "$expect" ] || fail "the patch set is not exactly 0001, 0006-0008, 0010-0025, 0027 and 0028"
 
 touches() { # PATCH -- the files a patch writes, sorted, one per line
   sed -n 's|^+++ b/||p' "$REPO_ROOT/patches/$1" | sort | tr '\n' ' '
@@ -72,7 +71,6 @@ done <<'EOT'
 0023-view-appearance-on-mavericks.patch sources/ProfilesAdvancedPreferencesViewController.m sources/iTermAdvancedGPUSettingsViewController.m sources/iTermTipCardViewController.m
 0024-voiceover-bridge.patch ThirdParty/PSMTabBarControl/source/PSMTabBarCell.h ThirdParty/PSMTabBarControl/source/PSMTabBarCell.m ThirdParty/PSMTabBarControl/source/PSMTabBarControl.m sources/iTermApplicationDelegate.h sources/iTermApplicationDelegate.m
 0025-upload-cancel-sends-control-c.patch sources/PTYSession.m
-0026-backup-before-upgrade.patch sources/NSFileManager+iTerm.h sources/NSFileManager+iTerm.m sources/main.m
 0027-python-runtime-unavailable.patch sources/iTermPythonRuntimeDownloader.h sources/iTermPythonRuntimeDownloader.m
 0028-hotkey-refused-not-fatal.patch sources/iTermBaseHotKey.m
 EOT
@@ -109,9 +107,8 @@ if sh "$SHIPYARD_SCRIPTS/apply_patches.sh" "$T/src" "$REPO_ROOT/patches" >"$T/lo
     || fail "sources/PTYSession.m changed beyond 0007, 0008, 0013 and 0025"
   grep -q '@ITERM_UPDATER_BUNDLE_ID' "$T/src/sources/iTermApplicationDelegate.m" \
     || fail "checkForUpdates: does not use the ITERM_UPDATER_BUNDLE_ID definition"
-  # spec: BUILD.md "Identity and coexistence" -- an identity is a bundle id; 0026's NSError domain
-  #       (dev.mavergreen.iterm2.backup) names no bundle
-  ids=$(grep -rn 'dev\.mavergreen' "$T/src/sources" | grep -v 'errorWithDomain:@"dev\.mavergreen\.iterm2\.backup"' || :)
+  # spec: BUILD.md "Identity and coexistence" -- an identity is a bundle id, never a literal in the source
+  ids=$(grep -rn 'dev\.mavergreen' "$T/src/sources" || :)
   [ -z "$ids" ] || fail "a Mavergreen identity is a literal in the source: $ids"
   grep -q 'NSWorkspaceLaunchConfigurationArguments: @\[ @"--user" \]' "$T/src/sources/iTermApplicationDelegate.m" \
     || fail "the updater is not launched with --user"
