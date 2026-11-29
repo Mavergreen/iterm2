@@ -48,7 +48,7 @@ Every way this build differs from upstream iTerm2 3.2.9 for a person using it, o
 | `patches/0015` | 10.9's IOKit lacks the constant 3.2.9 uses | none | — | never: 10.9's IOKit |
 | `patches/0016` | 10.9 hardware has no touch bar | no touch bar controls | — | never: no touch bar on 10.9 |
 | `patches/0017` | 10.9's libdispatch has no `dispatch_cancel` | none | Recaulk provides `dispatch_cancel`, or upstream uses `dispatch_source_cancel` | Recaulk (not yet asked) |
-| `patches/0018` | NMSSH's prebuilt libssh2 1.7.0 (CVE-2019-3855) and OpenSSL 1.0.2g | scp downloads and uploads fail, saying why | the family has a maintained libssh2 and OpenSSL for 10.9 | unowned: no family repo has taken libssh2 or OpenSSL |
+| `patches/0018` | NMSSH's prebuilt libssh2 1.7.0 (CVE-2019-3855) and OpenSSL 1.0.2g | scp downloads and uploads fail, saying why | the family has a maintained libssh2 and OpenSSL for 10.9 | libssh2 (shipyard QUEUE #179, not yet created), built against a family libressl |
 | `patches/0019` | the family updater replaces the embedded Sparkle | Check for Updates opens the family updater; updates come from Mavergreen | — | never: the product uses the family updater |
 | `patches/0020` | 10.9 has no LocalAuthentication | the password manager opens without Touch ID or a system password prompt | — | never: no LocalAuthentication on 10.9 |
 | `patches/0021` | 10.9's NSPopover takes an older appearance type | help popovers use 10.9's HUD look | — | never: 10.9's AppKit |
