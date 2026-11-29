@@ -47,13 +47,13 @@ Every way this build differs from upstream iTerm2 3.2.9 for a person using it, o
 | `patches/0014` | a header 3.2.9 forgot to include | none | upstream's pinned release includes it | here: offer upstream (maintainer's word) |
 | `patches/0015` | 10.9's IOKit lacks the constant 3.2.9 uses | none | — | never: 10.9's IOKit |
 | `patches/0016` | 10.9 hardware has no touch bar | no touch bar controls | — | never: no touch bar on 10.9 |
-| `patches/0017` | 10.9's libdispatch has no `dispatch_cancel` | none | Recaulk provides `dispatch_cancel`, or upstream uses `dispatch_source_cancel` | Recaulk (not yet asked) |
+| `patches/0017` | 10.9's libdispatch has no `dispatch_cancel` | none | now: Recaulk 20261122.5 provides `dispatch_cancel` (for a source, it calls `dispatch_source_cancel`) | here: retire right after 3.2.9-mavericks.1 |
 | `patches/0018` | NMSSH's prebuilt libssh2 1.7.0 (CVE-2019-3855) and OpenSSL 1.0.2g | scp downloads and uploads fail, saying why | the family has a maintained libssh2 and OpenSSL for 10.9 | libssh2 (shipyard QUEUE #179, not yet created), built against a family libressl |
 | `patches/0019` | the family updater replaces the embedded Sparkle | Check for Updates opens the family updater; updates come from Mavergreen | — | never: the product uses the family updater |
 | `patches/0020` | 10.9 has no LocalAuthentication | the password manager opens without Touch ID or a system password prompt | — | never: no LocalAuthentication on 10.9 |
 | `patches/0021` | 10.9's NSPopover takes an older appearance type | help popovers use 10.9's HUD look | — | never: 10.9's AppKit |
-| `patches/0022` | 10.9 has no NSVisualEffectView | Open Quickly has no translucent backdrop | Recaulk provides an NSVisualEffectView stand-in | Recaulk (not yet asked) |
-| `patches/0023` | 10.9's NSViewController sends no viewDidLoad or viewWillAppear | none (the setup runs from awakeFromNib) | Recaulk's view-controller lifecycle bridge | Recaulk (queued here: the 3.0.15 tip-card item) |
+| `patches/0022` | 10.9 has no NSVisualEffectView | Open Quickly has no translucent backdrop | Recaulk's RecaulkVisualEffectView stand-in and drydock's bind redirect, after drydock's provided-class declaration | Recaulk (queued 2026-11-29) |
+| `patches/0023` | 10.9's NSViewController sends no viewDidLoad or viewWillAppear | none (the setup runs from awakeFromNib) | Recaulk's view-controller lifecycle bridge | Recaulk (queued: "10.10+ callbacks 10.9 AppKit never sends", after drydock 0.8.0) |
 | `patches/0024` | 3.2.9 uses 10.10's accessibility API | none: VoiceOver reads as it did in 3.0.15 | — | never: 10.9's accessibility API |
 | `patches/0025` | CVE-2023-46301, fixed upstream in 3.4.20 | declining an upload a program asks for types nothing into the shell | the shipping upstream is 3.4.20 or later | here: upstream advancement |
 | `patches/0027` | upstream's runtime manifest changed shape, and the runtime it lists is not built for 10.9 | Python API scripts cannot run: the Scripts menu says the runtime is unavailable | a Python runtime the app can use on 10.9 (`/usr/local/mavergreen/python315` exists; untested) | here: QUEUE "Python scripting runtime from the family's own Python" |
