@@ -1,9 +1,11 @@
 #!/bin/sh
 # platform: macOS-only -- fetches the pinned source with shipyard's scripts and syntax-checks with clang22.
-# spec: BUILD.md "Dependency dispositions" -- patches 0002-0004 remove every Growl, NMSSH and old-Sparkle reference from the
-#       pinned source, each touching only the files its contract lists, while the callers and the
-#       stored names (GrowlTrigger, PTYSession, the "BM Growl" key) stay byte-identical; the patch set
-#       is exactly 0001-0012; the updater bundle id is never a literal; the nib shim stands alone.
+# spec: BUILD.md "Dependency dispositions" -- no Growl, NMSSH or old-Sparkle reference is left in the pinned
+#       source once patched: 3.2.9's own notifications already go through Notification Center, and patches
+#       0018 (scp) and 0019 (updater) remove the rest, each patch touching only the files its contract lists,
+#       while the callers and the stored names (GrowlTrigger, PTYSession, the "BM Growl" key) stay
+#       byte-identical; the patch set is exactly the shipping one (0001, 0006-0008, 0010-0028); no
+#       Mavergreen identity is a literal; the nib shim stands alone.
 set -eu
 # platform: modern macOS's en_US.UTF-8 sort ignores case and 10.9's sorts by byte; the file lists compare sorted
 export LC_ALL=C
@@ -20,43 +22,61 @@ sh "$SHIPYARD_SCRIPTS/fetch_pinned_source.sh" "$(v REPO)" "$(v DIGEST)" "$(v SHA
 cp -R "$T/pristine" "$T/src"
 
 expect='0001-image-decoder-arc-bridges.patch
-0002-notifications-user-notification-center.patch
-0003-scp-transfers-unavailable.patch
-0004-family-updater.patch
-0005-terminal-file-extern.patch
 0006-coexist-with-upstream.patch
 0007-tmux-send-control-c-first.patch
 0008-tmux-no-server-values-in-commands.patch
-0009-no-dns-lookup-on-hover.patch
 0010-own-session-socket-prefix.patch
 0011-image-decoder-real-path.patch
-0012-url-links-plain-names-only.patch'
-[ "$(cd "$REPO_ROOT/patches" && ls *.patch)" = "$expect" ] || fail "the patch set is not exactly 0001-0012"
+0012-url-links-plain-names-only.patch
+0013-no-metal-on-mavericks.patch
+0014-socket-address-includes-socket-h.patch
+0015-power-manager-ac-power-value.patch
+0016-no-touch-bar-on-mavericks.patch
+0017-cpu-profiler-dispatch-source-cancel.patch
+0018-scp-transfers-unavailable.patch
+0019-family-updater.patch
+0020-no-local-authentication-on-mavericks.patch
+0021-popover-appearance-on-mavericks.patch
+0022-post-10.9-classes-nil-on-mavericks.patch
+0023-view-appearance-on-mavericks.patch
+0024-voiceover-bridge.patch
+0025-upload-cancel-sends-control-c.patch
+0026-backup-before-upgrade.patch
+0027-python-runtime-unavailable.patch
+0028-hotkey-refused-not-fatal.patch'
+[ "$(cd "$REPO_ROOT/patches" && ls *.patch)" = "$expect" ] || fail "the patch set is not exactly 0001, 0006-0008 and 0010-0028"
 
 touches() { # PATCH -- the files a patch writes, sorted, one per line
   sed -n 's|^+++ b/||p' "$REPO_ROOT/patches/$1" | sort | tr '\n' ' '
 }
-[ "$(touches 0001-image-decoder-arc-bridges.patch)" = 'image_decoder/image_decoder.m ' ] \
-  || fail "0001 touches other files: $(touches 0001-image-decoder-arc-bridges.patch)"
-[ "$(touches 0002-notifications-user-notification-center.patch)" = 'sources/iTermGrowlDelegate.h sources/iTermGrowlDelegate.m ' ] \
-  || fail "0002 touches other files"
-[ "$(touches 0003-scp-transfers-unavailable.patch)" = 'sources/SCPFile.m sources/TransferrableFile.m ' ] \
-  || fail "0003 touches other files"
-[ "$(touches 0004-family-updater.patch)" = 'sources/GeneralPreferencesViewController.m sources/iTermApplicationDelegate.m sources/iTermController.h sources/iTermController.m ' ] \
-  || fail "0004 touches other files"
-[ "$(touches 0005-terminal-file-extern.patch)" = 'sources/TerminalFile.h ' ] || fail "0005 touches other files"
-[ "$(touches 0006-coexist-with-upstream.patch)" = 'sources/HotkeyWindowController.m sources/NSFileManager+iTerm.m sources/iTermLaunchServices.m ' ] \
-  || fail "0006 touches other files"
-[ "$(touches 0007-tmux-send-control-c-first.patch)" = 'sources/PTYSession.m sources/TmuxController.h sources/TmuxController.m ' ] \
-  || fail "0007 touches other files"
-[ "$(touches 0008-tmux-no-server-values-in-commands.patch)" = 'sources/PTYSession.m sources/TmuxController.h sources/TmuxController.m sources/TmuxDashboardController.m sources/TmuxSessionsTable.h sources/TmuxSessionsTable.m sources/TmuxWindowsTable.h sources/TmuxWindowsTable.m ' ] \
-  || fail "0008 touches other files"
-[ "$(touches 0009-no-dns-lookup-on-hover.patch)" = 'iTerm2.xcodeproj/project.pbxproj sources/PTYTextView.m sources/iTermAdvancedSettingsModel.h sources/iTermAdvancedSettingsModel.m sources/iTermTextDrawingHelper.h sources/iTermTextDrawingHelper.m ' ] \
-  && [ "$(grep -B1 '^+++ /dev/null$' "$REPO_ROOT/patches/0009-no-dns-lookup-on-hover.patch" | sed -n 's|^--- a/||p' | sort | tr '\n' ' ')" = 'sources/AsyncHostLookupController.h sources/AsyncHostLookupController.m ' ] \
-  || fail "0009 touches other files"
-[ "$(touches 0010-own-session-socket-prefix.patch)" = 'sources/iTermFileDescriptorSocketPath.c ' ] || fail "0010 touches other files"
-[ "$(touches 0011-image-decoder-real-path.patch)" = 'sources/iTermImageDecoderDriver.m ' ] || fail "0011 touches other files"
-[ "$(touches 0012-url-links-plain-names-only.patch)" = 'sources/PseudoTerminal.m sources/iTermController.m ' ] || fail "0012 touches other files"
+while read -r p files; do
+  [ "$(touches "$p")" = "$files " ] || fail "${p%%-*} touches other files: $(touches "$p")"
+done <<'EOT'
+0001-image-decoder-arc-bridges.patch image_decoder/image_decoder.m
+0006-coexist-with-upstream.patch sources/NSFileManager+iTerm.m sources/iTermLaunchServices.m sources/iTermMigrationHelper.m
+0007-tmux-send-control-c-first.patch sources/PTYSession.m sources/TmuxController.h sources/TmuxController.m
+0008-tmux-no-server-values-in-commands.patch sources/PTYSession.m sources/TmuxController.h sources/TmuxController.m sources/TmuxDashboardController.m sources/TmuxSessionsTable.h sources/TmuxSessionsTable.m sources/TmuxWindowsTable.h sources/TmuxWindowsTable.m
+0010-own-session-socket-prefix.patch sources/iTermFileDescriptorSocketPath.c
+0011-image-decoder-real-path.patch sources/iTermImageDecoderDriver.m
+0012-url-links-plain-names-only.patch sources/PseudoTerminal.m sources/iTermController.m
+0013-no-metal-on-mavericks.patch sources/Metal/Support/iTermMetalClipView.m sources/Metal/iTermMetalDriver.h sources/NSColor+iTerm.h sources/PTYSession.m sources/SessionView.m sources/iTermAdvancedGPUSettingsViewController.m sources/iTermApplicationDelegate.m sources/iTermColorMap.h sources/iTermColorMap.mm sources/iTermNoMetal.h
+0014-socket-address-includes-socket-h.patch sources/iTermSocketAddress.h
+0015-power-manager-ac-power-value.patch sources/iTermPowerManager.m
+0016-no-touch-bar-on-mavericks.patch sources/PTYTextView.m sources/PseudoTerminal+Private.h sources/PseudoTerminal+TouchBar.h sources/PseudoTerminal+TouchBar.m sources/iTermApplicationDelegate.m
+0017-cpu-profiler-dispatch-source-cancel.patch sources/iTermCPUProfiler.m
+0018-scp-transfers-unavailable.patch sources/SCPFile.m sources/TransferrableFile.m
+0019-family-updater.patch sources/GeneralPreferencesViewController.m sources/iTermApplicationDelegate.m sources/iTermController.h sources/iTermController.m
+0020-no-local-authentication-on-mavericks.patch sources/iTermPasswordManagerWindowController.m
+0021-popover-appearance-on-mavericks.patch sources/iTermMenuOpener.m
+0022-post-10.9-classes-nil-on-mavericks.patch sources/iTermOpenQuicklyView.m
+0023-view-appearance-on-mavericks.patch sources/ProfilesAdvancedPreferencesViewController.m sources/iTermAdvancedGPUSettingsViewController.m sources/iTermTipCardViewController.m
+0024-voiceover-bridge.patch ThirdParty/PSMTabBarControl/source/PSMTabBarCell.h ThirdParty/PSMTabBarControl/source/PSMTabBarCell.m ThirdParty/PSMTabBarControl/source/PSMTabBarControl.m sources/iTermApplicationDelegate.h sources/iTermApplicationDelegate.m
+0025-upload-cancel-sends-control-c.patch sources/PTYSession.m
+0026-backup-before-upgrade.patch sources/NSFileManager+iTerm.h sources/NSFileManager+iTerm.m sources/main.m
+0027-python-runtime-unavailable.patch sources/iTermPythonRuntimeDownloader.h sources/iTermPythonRuntimeDownloader.m
+0028-hotkey-refused-not-fatal.patch sources/iTermBaseHotKey.m
+EOT
+[ -z "$(grep -l '^+++ /dev/null$' "$REPO_ROOT"/patches/*.patch)" ] || fail "a patch deletes a file: $(grep -l '^+++ /dev/null$' "$REPO_ROOT"/patches/*.patch)"
 
 if sh "$SHIPYARD_SCRIPTS/apply_patches.sh" "$T/src" "$REPO_ROOT/patches" >"$T/log" 2>&1; then
   left=$(grep -rIlE 'Growl/Growl\.h|GrowlApplicationBridge|NMSSH/|NMSSH[A-Z]|libssh2[_.]|Sparkle/|SUFeedURL([^A-Za-z]|$)|refreshSoftwareUpdateUserDefaults' \
@@ -66,33 +86,37 @@ if sh "$SHIPYARD_SCRIPTS/apply_patches.sh" "$T/src" "$REPO_ROOT/patches" >"$T/lo
            sources/FileTransferManager.m; do
     cmp -s "$T/pristine/$f" "$T/src/$f" || fail "$f changed"
   done
-  # spec: SMOKE.md check 8 -- 0003 changes TransferrableFile.m only to give the failure notification the
+  # spec: SMOKE.md check 8 -- 0018 changes TransferrableFile.m only to give the failure notification the
   #       transfer's error as its body
-  [ "$(sed -n '/^--- a\/sources\/TransferrableFile.m$/,$p' "$REPO_ROOT/patches/0003-scp-transfers-unavailable.patch" \
+  [ "$(sed -n '/^--- a\/sources\/TransferrableFile.m$/,$p' "$REPO_ROOT/patches/0018-scp-transfers-unavailable.patch" \
         | grep '^[-+][^-+]' | tr -s ' ')" = "$(printf '%s\n' \
         '- self.isDownloading ? @"Download" : @"Upload", [self shortName]]];' \
         '+ self.isDownloading ? @"Download" : @"Upload", [self shortName]]' \
         '+ withDescription:[self error]];')" ] \
-    || fail "sources/TransferrableFile.m changed beyond 0003's failure notification"
+    || fail "sources/TransferrableFile.m changed beyond 0018's failure notification"
   grep -q 'withDescription:\[self error\]' "$T/src/sources/TransferrableFile.m" \
     || fail "a failed transfer's notification does not carry its error"
-  # spec: SECURITY.md CVE-2023-46300, CVE-2019-9535 -- PTYSession.m carries the tmux security fixes (0007,
-  #       0008) and nothing from 0002-0004
+  # spec: SECURITY.md CVE-2023-46300, CVE-2019-9535, CVE-2023-46301 -- PTYSession.m carries the tmux and upload
+  #       security fixes (0007, 0008, 0025) and the Metal fallback (0013), and nothing from 0018 or 0019
   mkdir -p "$T/only-tmux/sources"; cp "$T/pristine/sources/PTYSession.m" "$T/only-tmux/sources/"
   ok=yes
-  for p in 0007-tmux-send-control-c-first.patch 0008-tmux-no-server-values-in-commands.patch; do
+  for p in 0007-tmux-send-control-c-first.patch 0008-tmux-no-server-values-in-commands.patch \
+           0013-no-metal-on-mavericks.patch 0025-upload-cancel-sends-control-c.patch; do
     sed -n '/^--- a\/sources\/PTYSession.m$/,/^--- a\//p' "$REPO_ROOT/patches/$p" | sed '$ { /^--- a\//d; }' > "$T/hunks.patch"
     (cd "$T/only-tmux" && patch -s -p1 < "$T/hunks.patch") || ok=no
   done
   [ "$ok" = yes ] && cmp -s "$T/only-tmux/sources/PTYSession.m" "$T/src/sources/PTYSession.m" \
-    || fail "sources/PTYSession.m changed beyond 0007 and 0008"
+    || fail "sources/PTYSession.m changed beyond 0007, 0008, 0013 and 0025"
   grep -q '@ITERM_UPDATER_BUNDLE_ID' "$T/src/sources/iTermApplicationDelegate.m" \
     || fail "checkForUpdates: does not use the ITERM_UPDATER_BUNDLE_ID definition"
-  ! grep -rq 'dev\.mavergreen' "$T/src/sources" || fail "a Mavergreen identity is a literal in the source"
+  # spec: BUILD.md "Identity and coexistence" -- an identity is a bundle id; 0026's NSError domain
+  #       (dev.mavergreen.iterm2.backup) names no bundle
+  ids=$(grep -rn 'dev\.mavergreen' "$T/src/sources" | grep -v 'errorWithDomain:@"dev\.mavergreen\.iterm2\.backup"' || :)
+  [ -z "$ids" ] || fail "a Mavergreen identity is a literal in the source: $ids"
   grep -q 'NSWorkspaceLaunchConfigurationArguments: @\[ @"--user" \]' "$T/src/sources/iTermApplicationDelegate.m" \
     || fail "the updater is not launched with --user"
-  grep -q 'deliverNotification:' "$T/src/sources/iTermGrowlDelegate.m" || fail "notifications are not delivered"
-  grep -q 'removeDeliveredNotification:notification' "$T/src/sources/iTermGrowlDelegate.m" \
+  grep -q 'deliverNotification:' "$T/src/sources/iTermNotificationController.m" || fail "notifications are not delivered"
+  grep -q 'removeDeliveredNotification:notification' "$T/src/sources/iTermNotificationController.m" \
     || fail "a clicked notification is not removed from Notification Center"
   # spec: BUILD.md "Updates" -- upstream's restart flag stays, heard from the family updater's helper
   grep -q '\[\[NSDistributedNotificationCenter defaultCenter\] addObserver:self' "$T/src/sources/iTermApplicationDelegate.m" \
@@ -113,7 +137,7 @@ if sh "$SHIPYARD_SCRIPTS/apply_patches.sh" "$T/src" "$REPO_ROOT/patches" >"$T/lo
     && grep -q 'didFinishTransmissionWithError:error' "$T/src/sources/SCPFile.m" \
     || fail "an scp transfer does not end in a reported error"
 else
-  cat "$T/log" >&2; fail "patches 0001-0012 do not apply to the pinned source without fuzz"
+  cat "$T/log" >&2; fail "the patches do not apply to the pinned source without fuzz"
 fi
 
 for c in /usr/local/mavergreen/clang22/bin/clang /usr/local/mavergreen/clang22-cross/bin/clang; do

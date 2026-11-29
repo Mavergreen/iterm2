@@ -1,20 +1,29 @@
 #!/bin/sh
 # platform: host-agnostic
 # spec: candidates/README.md -- a tracked candidate upstream: pins of the shipping pins' form naming one
-#       upstream version, patches that ship (never a research-only one), and its census settings.
+#       upstream version, patches that ship (never a research-only one), and its census settings. The
+#       shipping tree (the top-level pins, patches/, census-settings, resources/ and
+#       cmake/targets/<UPSTREAM_VERSION>.cmake) is held to the same shape, since every shipping upstream was
+#       once a candidate. With no candidate under candidates/, the shipping checks still run and the test
+#       then skips.
 set -eu
 REPO_ROOT=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 fails=0
 fail() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
 val() { sed -n "s/^$2=//p" "$1"; }
 n=0
-for c in "$REPO_ROOT"/candidates/*/; do
+for c in "$REPO_ROOT"/candidates/*/ "$REPO_ROOT/"; do
   [ -d "$c" ] || continue
-  n=$((n + 1)); name=$(basename "$c")
   # spec: build/prepare-inputs.sh -- the same patterns the shipping pins must match
   up=$(cat "$c/UPSTREAM_VERSION" 2>/dev/null || :)
+  if [ "$c" = "$REPO_ROOT/" ]; then
+    name=shipping; t=$REPO_ROOT/cmake/targets/$up.cmake
+    [ -f "$t" ] || fail "shipping_has_table: no cmake/targets/$up.cmake"
+  else
+    n=$((n + 1)); name=$(basename "$c"); t=$c/targets.cmake
+  fi
   printf '%s\n' "$up" | grep -Eqx '[0-9]+(\.[0-9]+)*' || fail "candidate_pins_well_formed: $name UPSTREAM_VERSION is '$up'"
-  [ "$up" = "$name" ] || fail "candidate_pins_well_formed: candidates/$name names upstream $up"
+  [ "$name" = shipping ] || [ "$up" = "$name" ] || fail "candidate_pins_well_formed: candidates/$name names upstream $up"
   s=$c/components/iterm2/version; r=$c/components/iterm2-resources/version
   [ "$(val "$s" REF)" = "v$up" ] || fail "candidate_pins_well_formed: $name REF is '$(val "$s" REF)'"
   val "$s" DIGEST | grep -Eqx '[0-9a-f]{40}' || fail "candidate_pins_well_formed: $name DIGEST"
@@ -29,9 +38,8 @@ for c in "$REPO_ROOT"/candidates/*/; do
     case $(basename "$p") in *census*) fail "no_research_patch_in_candidate: $name/$(basename "$p")" ;; esac
     ! grep -qi 'RESEARCH ONLY' "$p" || fail "no_research_patch_in_candidate: $name/$(basename "$p") says RESEARCH ONLY"
   done
-  # spec: candidates/README.md "3.2.9" -- a define the table sets is one its patches honour, the census
+  # spec: BUILD.md "Targets" -- a define the table sets is one its patches honour, the census
   #       compiles each target with its row's defines, and a driver the table names has its source
-  t=$c/targets.cmake
   if [ -f "$t" ]; then
     for d in $(sed -n 's/.*DEFINES \([^)]*\).*/\1/p' "$t" | tr ' ' '\n' | grep . | sort -u); do
       cat "$c"/patches/*.patch 2>/dev/null | grep -q -- "${d%%=*}" \
@@ -125,11 +133,11 @@ if [ -n "${ITERM_CANDIDATE_BUILD_DIR:-}" ]; then
   [ -z "$named" ] || fail "candidate_identity: $(echo $named) name dev.mavergreen.iterm2.app"
 fi
 # spec: plan 2026-11-22-iterm2-3.2.9-compiles Task 4 -- given a census of the candidate
-#       (ITERM_CANDIDATE_CENSUS, with ITERM_CANDIDATE_NAME, default 3.2.9), no target compiles a different number
+#       (ITERM_CANDIDATE_CENSUS, with ITERM_CANDIDATE_NAME naming it), no target compiles a different number
 #       of files or fails more than the recorded candidates/<name>/census-summary.tsv, and every file that fails
 #       is one the targets table leaves out of the build (EXCLUDE_SOURCES): nothing the build compiles fails
 if [ -n "${ITERM_CANDIDATE_CENSUS:-}" ]; then
-  cn=${ITERM_CANDIDATE_NAME:-3.2.9}; rec="$REPO_ROOT/candidates/$cn/census-summary.tsv"
+  cn=${ITERM_CANDIDATE_NAME:-}; [ -n "$cn" ] || fail "census_not_worse: ITERM_CANDIDATE_NAME names no candidate"; rec="$REPO_ROOT/candidates/$cn/census-summary.tsv"
   [ -f "$rec" ] || fail "census_not_worse: no candidates/$cn/census-summary.tsv"
   tail -n +2 "$ITERM_CANDIDATE_CENSUS/summary.tsv" | while IFS="$(printf '\t')" read -r tgt comp ok err; do
     r=$(awk -F'\t' -v t="$tgt" '$1 == t' "$rec")
@@ -145,6 +153,6 @@ if [ -n "${ITERM_CANDIDATE_CENSUS:-}" ]; then
   done)
   [ -z "$stray" ] || fail "census_fails_only_excluded: the build compiles failing files: $stray"
 fi
-[ "$n" -gt 0 ] || fail "candidates: none found"
 [ "$fails" -eq 0 ] || { echo "candidate-test: $fails failure(s)" >&2; exit 1; }
+[ "$n" -gt 0 ] || { echo "candidate-test: SKIP: no candidate under candidates/ (the shipping tree's shape passed)"; exit 77; }
 echo "candidate-test: OK"

@@ -1,6 +1,7 @@
 Coexist with upstream iTerm2: own support directory, own bundle id.
 
-This app runs beside the maintainer's upstream iTerm2.
+This app runs beside the maintainer's upstream iTerm2. Ported from
+3.0.15's patch 0006.
 
 Support directory. Upstream's applicationSupportDirectory appended the
 executable name, which is "iTerm2" in both apps.
@@ -14,11 +15,18 @@ CFBundleName (a bare executable, such as a driver test) there is no
 support directory: the path component would be nil, and files would
 land loose in Application Support itself.
 
-Bundle id. Two checks named upstream's bundle id as "this app": the
-hotkey window's previously-active-app check and the URL handler's
-profile lookup. They now compare against this app's own bundle id. iTerm
-0.x's id is dropped with them: a URL handled by another app is not this
-app's to take.
+Bundle id. The URL handler's profile lookup named upstream's bundle id
+as "this app"; it now compares against this app's own bundle id. iTerm
+0.x's id is dropped with it: a URL handled by another app is not this
+app's to take. (3.0.15's hotkey check needs no change here: 3.2.9's
+iTermPreviousState already compares against the main bundle's id.)
+
+Migration. 3.2.9 migrates the legacy directory into the modern one at
+every launch: it deletes a legacy directory holding only version.txt,
+links an empty one to the modern one, and otherwise asks the person to
+merge them. With one directory for both, those steps would delete this
+app's support directory or link it to itself, so the migration returns
+when the two are the same.
 
 --- a/sources/NSFileManager+iTerm.m
 +++ b/sources/NSFileManager+iTerm.m
@@ -42,8 +50,8 @@ app's to take.
 +                               appendPathComponent:appName
                                               error:&error];
      if (!result) {
-         NSLog(@"Unable to find or create application support directory:\n%@", error);
-@@ -117,10 +122,17 @@
+         ELog(@"Unable to find or create application support directory:\n%@", error);
+@@ -133,10 +138,17 @@
  }
  
  - (NSString *)legacyApplicationSupportDirectory {
@@ -61,21 +69,10 @@ app's to take.
 +                               appendPathComponent:appName
                                               error:&error];
      if (!result) {
-         NSLog(@"Unable to find or create application support directory:\n%@", error);
---- a/sources/HotkeyWindowController.m
-+++ b/sources/HotkeyWindowController.m
-@@ -301,7 +301,7 @@
- - (void)storePreviouslyActiveApp {
-     NSDictionary *activeAppDict = [[NSWorkspace sharedWorkspace] activeApplication];
-     HKWLog(@"Active app is %@", activeAppDict);
--    if (![[activeAppDict objectForKey:@"NSApplicationBundleIdentifier"] isEqualToString:@"com.googlecode.iterm2"]) {
-+    if (![[activeAppDict objectForKey:@"NSApplicationBundleIdentifier"] isEqualToString:[[NSBundle mainBundle] bundleIdentifier]]) {
-         self.previouslyActiveAppPID = activeAppDict[@"NSApplicationProcessIdentifier"];
-     } else {
-         self.previouslyActiveAppPID = nil;
+         ELog(@"Unable to find or create application support directory:\n%@", error);
 --- a/sources/iTermLaunchServices.m
 +++ b/sources/iTermLaunchServices.m
-@@ -116,8 +116,7 @@
+@@ -120,8 +120,7 @@
  - (Profile *)profileForScheme:(NSString *)url {
      NSString* handlerId = (NSString *)LSCopyDefaultHandlerForURLScheme((CFStringRef)url);
      Profile *profile = nil;
@@ -85,3 +82,16 @@ app's to take.
          profile = [[ProfileModel sharedInstance] bookmarkWithGuid:[self guidForScheme:url]];
      }
      if (handlerId) {
+--- a/sources/iTermMigrationHelper.m
++++ b/sources/iTermMigrationHelper.m
+@@ -45,6 +45,10 @@
+     NSFileManager *fileManager = [NSFileManager defaultManager];
+     NSString *modern = [fileManager applicationSupportDirectory];
+     NSString *legacy = [fileManager legacyApplicationSupportDirectory];
++    if (!legacy || [legacy isEqualToString:modern]) {
++        // One directory (or none): nothing to migrate, and the steps below would delete it or link it to itself.
++        return;
++    }
+ 
+     if ([fileManager itemIsSymlink:legacy]) {
+         // Looks migrated, or crazy and impossible to reason about.

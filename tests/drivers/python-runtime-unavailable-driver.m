@@ -1,4 +1,4 @@
-// spec: SECURITY.md "The 3.2.9 candidate" ITERM2-PYTHON-API -- the Python runtime iTerm2 downloads is unavailable
+// spec: SECURITY.md ITERM2-PYTHON-API -- the Python runtime iTerm2 downloads is unavailable
 //       on this product: asking for it says why, reaches no network and starts no download, and nothing
 //       claims the runtime is installed.
 #import "driver.h"

@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: macOS-only -- assembles with plutil, and builds stand-in Mach-O files with clang22.
-# spec: BUILD.md "Resources and the bundle" -- the app is assembled only from explicit inputs: exactly the 32 compiled resources the
+# spec: BUILD.md "Resources and the bundle" -- the app is assembled only from explicit inputs: exactly the 39 compiled resources the
 #       release manifest measured, the listed source resources, rebuilt code and the rebuilt ColorPicker;
 #       build/check-bundle.sh refuses a bundle with a missing or stale nib, a missing model, a misplaced
 #       or non-executable image_decoder, no sandbox profile, a bad Info.plist, an extra executable, any
@@ -17,9 +17,9 @@ fail() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
 R="$REPO_ROOT/resources"
 
 [ "$(head -1 "$R/compiled.tsv")" = "$(printf 'member\tdestination\tkind\tbytes\tsha256')" ] || fail "compiled.tsv header"
-[ "$(tail -n +2 "$R/compiled.tsv" | wc -l | tr -d ' ')" = 32 ] || fail "compiled.tsv does not list 32 members"
+[ "$(tail -n +2 "$R/compiled.tsv" | wc -l | tr -d ' ')" = 39 ] || fail "compiled.tsv does not list 39 members"
 tail -n +2 "$R/compiled.tsv" | grep -q '^AppIcon\.icns	AppIcon\.icns	file	' || fail "no AppIcon.icns: the icon is upstream's, prebuilt"
-[ "$(tail -n +2 "$R/compiled.tsv" | grep -c '\.nib	')" = 29 ] || fail "compiled.tsv does not list 29 nibs"
+[ "$(tail -n +2 "$R/compiled.tsv" | grep -c '\.nib	')" = 36 ] || fail "compiled.tsv does not list 36 nibs"
 tail -n +2 "$R/compiled.tsv" | grep -q '^Model\.momd/Model\.mom	Model\.momd/Model\.mom	file	' || fail "no Model.mom"
 tail -n +2 "$R/compiled.tsv" | grep -q '^Model\.momd/VersionInfo\.plist	' || fail "no model VersionInfo.plist"
 tail -n +2 "$R/compiled.tsv" | awk -F'\t' '$1 != $2 || $3 != "file" || $5 !~ /^[0-9a-f]{64}$/' | grep -q . \
@@ -58,7 +58,7 @@ printf 'int cpk(void) { return 1; }\n' > "$T/cpk.c"
 
 assemble() { # OUT -- assemble a bundle from the inputs above
   sh "$REPO_ROOT/build/assemble-bundle.sh" "$1" "$T/src" "$T/compiled" "$T/iTerm2" "$T/image_decoder" \
-    "$T/fw/ColorPicker.framework" 3.0.15-mavericks.1 "$T/restart-for-update" "$R" >"$T/log" 2>&1
+    "$T/fw/ColorPicker.framework" 3.2.9-mavericks.1 "$T/restart-for-update" "$R" >"$T/log" 2>&1
 }
 check() { sh "$REPO_ROOT/build/check-bundle.sh" "$1" "$T/src" "${2:-$R}" >"$T/log" 2>&1; }
 logged() { tr '\n' ' ' < "$T/log" | tr -s ' ' | grep -q -- "$1"; }
@@ -66,7 +66,7 @@ logged() { tr '\n' ' ' < "$T/log" | tr -s ' ' | grep -q -- "$1"; }
 if assemble "$T/good/iTerm2.app"; then
   A="$T/good/iTerm2.app/Contents"
   check "$T/good/iTerm2.app" || { cat "$T/log" >&2; fail "check-bundle refused the assembled bundle"; }
-  [ "$(cd "$A/Resources" && ls *.nib | wc -l | tr -d ' ')" = 29 ] || fail "the bundle does not hold 29 nibs"
+  [ "$(cd "$A/Resources" && ls *.nib | wc -l | tr -d ' ')" = 36 ] || fail "the bundle does not hold 36 nibs"
   [ -f "$A/Resources/Model.momd/Model.mom" ] || fail "no Model.mom in the bundle"
   # spec: INGREDIENTS.md "Deviations" -- the app icon is upstream's prebuilt AppIcon.icns, under both names
   cmp -s "$A/Resources/iTerm2.icns" "$T/compiled/AppIcon.icns" || fail "iTerm2.icns is not upstream's AppIcon.icns"
@@ -81,8 +81,8 @@ if assemble "$T/good/iTerm2.app"; then
   [ "$(p CFBundleIdentifier)" = dev.mavergreen.iterm2.app ] || fail "CFBundleIdentifier"
   [ "$(p CFBundleDisplayName)" = "Mavericks iTerm2" ] || fail "CFBundleDisplayName"
   [ "$(p CFBundleExecutable)" = iTerm2 ] || fail "CFBundleExecutable"
-  [ "$(p CFBundleShortVersionString)" = 3.0.15-mavericks.1 ] || fail "CFBundleShortVersionString"
-  [ "$(p CFBundleVersion)" = 3.0.15.1 ] || fail "CFBundleVersion is not the comparison key"
+  [ "$(p CFBundleShortVersionString)" = 3.2.9-mavericks.1 ] || fail "CFBundleShortVersionString"
+  [ "$(p CFBundleVersion)" = 3.2.9.1 ] || fail "CFBundleVersion is not the comparison key"
   [ "$(p LSMinimumSystemVersion)" = 10.9 ] || fail "LSMinimumSystemVersion"
   [ "$(p NSMainNibFile)" = MainMenu ] && [ "$(p NSPrincipalClass)" = iTermApplication ] \
     && [ "$(p OSAScriptingDefinition)" = iTerm2.sdef ] || fail "an upstream Info.plist field was lost"
@@ -132,7 +132,7 @@ fi
 grep -o '"xib": "[^"]*", "xib_sha256": "[0-9a-f]*", "nib": "[^"]*", "nib_sha256": "[0-9a-f]*"' "$R/source-contract.json" \
   | sed 's/"xib": "\([^"]*\)", "xib_sha256": "\([0-9a-f]*\)", "nib": "\([^"]*\)", "nib_sha256": "\([0-9a-f]*\)"/\1|\2|\3|\4/' \
   > "$T/pairs"
-[ "$(wc -l < "$T/pairs" | tr -d ' ')" = 28 ] || fail "source-contract.json does not pair 28 XIBs"
+[ "$(wc -l < "$T/pairs" | tr -d ' ')" = 35 ] || fail "source-contract.json does not pair 35 XIBs"
 while IFS='|' read -r x xs n ns; do
   [ "$(shasum -a 256 "$T/src/$x" | cut -d' ' -f1)" = "$xs" ] || echo "contract: $x is not at its recorded SHA-256"
   [ "$(awk -F'\t' -v n="$n" '$1 == n { print $5 }' "$R/compiled.tsv")" = "$ns" ] || echo "contract: $n differs from compiled.tsv"
@@ -144,7 +144,7 @@ grep -q '"unproven"' "$R/source-contract.json" || fail "source-contract.json doe
 cp -R "$T/src" "$T/src3"
 for f in "$T/src3/Media.xcassets/AppIcon.appiconset/"icon_*.png; do echo junk > "$f"; done
 if sh "$REPO_ROOT/build/assemble-bundle.sh" "$T/prebuilt/iTerm2.app" "$T/src3" "$T/compiled" "$T/iTerm2" \
-     "$T/image_decoder" "$T/fw/ColorPicker.framework" 3.0.15-mavericks.1 "$T/restart-for-update" "$R" >"$T/log" 2>&1; then
+     "$T/image_decoder" "$T/fw/ColorPicker.framework" 3.2.9-mavericks.1 "$T/restart-for-update" "$R" >"$T/log" 2>&1; then
   cmp -s "$T/prebuilt/iTerm2.app/Contents/Resources/iTerm2.icns" "$T/compiled/AppIcon.icns" \
     || fail "prebuilt_icon: iTerm2.icns is not upstream's"
 else
@@ -154,7 +154,7 @@ fi
 cp -R "$T/src" "$T/src2"
 mkdir -p "$T/src2/Media.xcassets/Extra.imageset"; echo '{}' > "$T/src2/Media.xcassets/Extra.imageset/Contents.json"
 if sh "$REPO_ROOT/build/assemble-bundle.sh" "$T/catalog/iTerm2.app" "$T/src2" "$T/compiled" "$T/iTerm2" \
-     "$T/image_decoder" "$T/fw/ColorPicker.framework" 3.0.15-mavericks.1 "$T/restart-for-update" "$R" >"$T/log" 2>&1; then
+     "$T/image_decoder" "$T/fw/ColorPicker.framework" 3.2.9-mavericks.1 "$T/restart-for-update" "$R" >"$T/log" 2>&1; then
   fail "an asset catalog with Extra.imageset was accepted"
 fi
 logged 'Extra.imageset' || fail "the catalog refusal does not name Extra.imageset"
@@ -169,9 +169,13 @@ if [ -d "$T/good/iTerm2.app" ]; then
   logged 'Elsewhere.nib' || fail "check_reads_given_manifests: the refusal does not name Elsewhere.nib"
 fi
 
-# spec: BUILD.md "Resources and the bundle" -- no SU* key, whichever ones the upstream sets: 3.2.9 adds SUFeedURL
-plutil -insert SUFeedURL -string https://example.invalid "$T/src/plists/iTerm2.plist"
+# spec: BUILD.md "Resources and the bundle" -- no SU* key, whichever ones the upstream sets: 3.2.9's own plist
+#       sets SUFeedURL and others (the good bundle above already holds none), and one it does not set is
+#       dropped too
+plutil -convert xml1 -o - "$T/src/plists/iTerm2.plist" | grep -q '<key>SUFeedURL</key>' \
+  || fail "assemble_drops_every_su_key: the pinned plist no longer sets SUFeedURL, so the good bundle proves nothing"
 plutil -insert SUEnableAutomaticChecks -bool true "$T/src/plists/iTerm2.plist"
+plutil -insert SUScheduledCheckInterval -integer 86400 "$T/src/plists/iTerm2.plist"
 if assemble "$T/su/iTerm2.app"; then
   plutil -convert xml1 -o - "$T/su/iTerm2.app/Contents/Info.plist" | grep -q '<key>SU' && fail "assemble_drops_every_su_key: an SU* key is left"
 else
@@ -185,7 +189,7 @@ printf 'int cpk(void);\nint main(void) { return cpk(); }\n' > "$T/usecpk.c"
 "$CLANG22" -dynamiclib -install_name @rpath/libRecaulkAppKit.dylib -o "$T/si/libRecaulkAppKit.dylib" "$T/cpk.c"
 "$CLANG22" -o "$T/si/iTerm2" "$T/usecpk.c" "$T/si/libRecaulkAppKit.dylib" -Wl,-rpath,@executable_path/../Frameworks
 if sh "$REPO_ROOT/build/assemble-bundle.sh" "$T/si/iTerm2.app" "$T/src" "$T/compiled" "$T/si/iTerm2" "$T/image_decoder" \
-     "$T/fw/ColorPicker.framework" 3.0.15-mavericks.1 "$T/restart-for-update" "$R" "$T/si/libRecaulkAppKit.dylib" >"$T/log" 2>&1; then
+     "$T/fw/ColorPicker.framework" 3.2.9-mavericks.1 "$T/restart-for-update" "$R" "$T/si/libRecaulkAppKit.dylib" >"$T/log" 2>&1; then
   S="$T/si/iTerm2.app/Contents"
   [ "$(ls "$S/Frameworks" | tr '\n' ' ')" = 'ColorPicker.framework libRecaulkAppKit.dylib ' ] \
     || fail "assemble_carries_stand_ins: Frameworks is $(ls "$S/Frameworks" | tr '\n' ' ')"
@@ -203,7 +207,7 @@ printf 'int dep(void);\nint cpk(void) { return dep(); }\n' > "$T/si/dep/usedep.c
 "$CLANG22" -dynamiclib -install_name "$T/si/dep/libDep.dylib" -o "$T/si/dep/libDep.dylib" "$T/si/dep/dep.c"
 "$CLANG22" -dynamiclib -install_name @rpath/libRecaulkAppKit.dylib -o "$T/si/dep/libRecaulkAppKit.dylib" "$T/si/dep/usedep.c" "$T/si/dep/libDep.dylib"
 if sh "$REPO_ROOT/build/assemble-bundle.sh" "$T/si/hostpath.app" "$T/src" "$T/compiled" "$T/si/iTerm2" "$T/image_decoder" \
-     "$T/fw/ColorPicker.framework" 3.0.15-mavericks.1 "$T/restart-for-update" "$R" "$T/si/dep/libRecaulkAppKit.dylib" >"$T/log" 2>&1; then
+     "$T/fw/ColorPicker.framework" 3.2.9-mavericks.1 "$T/restart-for-update" "$R" "$T/si/dep/libRecaulkAppKit.dylib" >"$T/log" 2>&1; then
   fail "check_load_paths: a bundled library that loads $T/si/dep/libDep.dylib passed"
 else
   logged 'libDep.dylib' || fail "check_load_paths: the refusal does not name libDep.dylib"

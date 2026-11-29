@@ -21,11 +21,13 @@ Prepare a candidate's inputs with its pins and its patches together:
 
 then measure what it still needs from Mavericks:
 
-    sh build/census.sh "$TMPDIR/cand-3.2.9-inputs" "$PWD/candidates/3.2.9/census-settings" "$TMPDIR/cand-3.2.9-census"
+    sh build/census.sh "$TMPDIR/cand-3.2.9-inputs" "$PWD/census-settings" "$TMPDIR/cand-3.2.9-census"
 
 `tests/candidate-test.sh` checks every candidate's shape.
 
 ## 3.2.9
+
+Shipped as 3.2.9-mavericks.1: its pins, patches, targets table (`cmake/targets/3.2.9.cmake`), resources, census settings and security ledger are now the shipping ones, and `candidates/3.2.9/` is gone. What follows is how it got there; patch numbers are as they ship. No candidate is in progress.
 
 Chosen by the maintainer on 2026-11-22; the research is in `recommendation.md` under
 `.superpowers/research/2026-11-22-upstream-boundary/` (not tracked). Shipping patches 0001, 0007, 0010
@@ -81,18 +83,18 @@ with upstream and the support-directory migration (0006), tmux never splicing se
 telnet: links taking plain names only (0012), every nib loading with no class substituted but one inert, view
 setup without `viewDidLoad` (0023), the password manager and the tab bar (0020, 0022), and VoiceOver (0024). The
 four 10.10 accessibility setters that stopped the first launch on 2026-11-24 are Recaulk's since 20261125.1.
-`tests/identity-test.sh` holds 3.2.9 to the shipping app's identity rules. A candidate build is its own app (`dev.mavergreen.iterm2.candidate`, `Mavericks iTerm2 Candidate`, version `3.2.9-candidate.<commit>`), so it can be run by hand beside the installed app (2026-11-28). Its security ledger is `candidates/3.2.9/advisories.tsv` (SECURITY.md "The 3.2.9 candidate"): patch 0025 backports the upload fix (CVE-2023-46301), and patch 0027 makes the downloadable Python runtime unavailable, saying why (driver `python-runtime-unavailable`). An upgrade from 3.0.15 first copies the settings to `Backups/<old version>` (patch 0026); the driver `upgrade` checks it against settings 3.0.15 saved (`tests/fixtures/upgrade-3.0.15`, made by the 3.0.15 driver `upgrade-fixture`). A hotkey the system refuses (another app holds the combination, or there is no window server) is skipped, as 3.0.15 skips it, where 3.2.9 aborted at launch (patch 0028, driver `hotkey-taken`; found by the 10.9 guest, 2026-11-28).
+`tests/identity-test.sh` holds 3.2.9 to the shipping app's identity rules. A candidate build is its own app (`dev.mavergreen.iterm2.candidate`, `Mavericks iTerm2 Candidate`, version `3.2.9-candidate.<commit>`), so it can be run by hand beside the installed app (2026-11-28). Its security ledger is `security/advisories.tsv` (SECURITY.md "The 3.2.9 candidate"): patch 0025 backports the upload fix (CVE-2023-46301), and patch 0027 makes the downloadable Python runtime unavailable, saying why (driver `python-runtime-unavailable`). An upgrade from 3.0.15 first copies the settings to `Backups/<old version>` (patch 0026); the driver `upgrade` checks it against settings 3.0.15 saved (`tests/fixtures/upgrade-3.0.15`, made by the 3.0.15 driver `upgrade-fixture`). A hotkey the system refuses (another app holds the combination, or there is no window server) is skipped, as 3.0.15 skips it, where 3.2.9 aborted at launch (patch 0028, driver `hotkey-taken`; found by the 10.9 guest, 2026-11-28).
 
 Shown for plan 3 ("3.2.9 replaces 3.0.15"):
 
-- the app launched and used on 10.9 by hand, and VoiceOver heard (`candidates/3.2.9/ACCEPTANCE.md`, 2026-11-28);
+- the app launched and used on 10.9 by hand, and VoiceOver heard (`ACCEPTANCE-3.2.9.md`, 2026-11-28);
 - the drivers that need a window server (`nib-load`, `view-appearance`, `tab-bar-accessibility`, `voiceover`)
   run natively by record-build, and declared NOT RUN in the 10.9 guest (on-target:gui);
 - a cross build on a modern Mac, its drivers on the 10.9 guest, and CI: `candidate.yml` run 46227654773
   (e59bd3b, 2026-11-29), green.
 
-What it must still show:
+Still to come, after shipping:
 
-- the strict compatibility guard, once Drydock credits Recaulk's stand-in class (or, by the maintainer's
-  ruling of 2026-11-28, shipping under the existing selector-allowlist deviation until then);
-- the maintainer's decision to move the shipping pins, and the release it dispatches.
+- the strict compatibility guard, once Drydock can measure the app (2026-11-29: Drydock 0.8.1 stops at 474
+  places before judging a send, and does not yet credit Recaulk's stand-in class); until then the shipping
+  table's selector list is the declared deviation (INGREDIENTS.md).

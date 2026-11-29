@@ -39,7 +39,7 @@ function(mavericks_target_sdk_metadata)
   cmake_parse_arguments(A "" "TARGET;SDK;RECIPES;OUTPUT_DIR" "IDS" \${ARGN})
   set_property(GLOBAL APPEND PROPERTY FIXTURE_METADATA "\${A_TARGET}:\${A_IDS}:\${A_SDK}")
 endfunction()
-set(ITERM_TARGETS_FILE "$REPO_ROOT/cmake/targets/3.0.15.cmake")
+set(ITERM_TARGETS_FILE "$REPO_ROOT/cmake/targets/3.2.9.cmake")
 include("$REPO_ROOT/cmake/ITermColorPicker.cmake")
 iterm_add_colorpicker(SOURCES_FILE "$T/colorpicker-sources.cmake" SOURCE_DIR "$S"
                       SDK "$T/sdk" RECIPES "$T/recipes.json" METADATA_DIR "\${CMAKE_BINARY_DIR}/sdk-metadata")
@@ -93,7 +93,7 @@ if fixture; then
   grep -q '^ColorPicker OSX_ARCHITECTURES .*NOTFOUND' "$T/b/report.txt" || has ColorPicker OSX_ARCHITECTURES x86_64 \
     || fail "ColorPicker builds another arch"
   grep -q '^DEPLOYMENT 10.9$' "$T/b/report.txt" || fail "the floor is not 10.9"
-  grep -q "^METADATA ColorPicker:foundation-array-generics-v2;[^:]*:$T/sdk$" "$T/b/report.txt" \
+  grep -q "^METADATA ColorPicker:foundation-array-v3;[^:]*:$T/sdk$" "$T/b/report.txt" \
     || fail "ColorPicker does not get the SDK metadata overlay (it uses NSArray generics)"
   grep -q 'mmacosx-version-min\|10\.8' "$T/b/report.txt" && fail "ColorPicker sets its own deployment target"
   has iTerm2Shared LINK_LIBRARIES ColorPicker || fail "iTerm2Shared does not link ColorPicker"

@@ -1,5 +1,8 @@
-# cmake/targets/3.0.15.cmake -- the four production targets of iTerm2 3.0.15 (the shipping upstream): one
-# row per target, copied from that target's Deployment configuration in the pinned iTerm2.xcodeproj.
+# tests/fixtures/targets-four.cmake -- a targets table for tests/target-settings-test.sh's fixtures: four
+# targets (iTerm2, iTerm2Shared, SSKeychain, image_decoder), C and Objective-C only, no ARC library, no
+# stand-ins, providers or allowed selectors. It is iTerm2 3.0.15's table as it shipped (tag
+# 3.0.15-mavericks.18, cmake/targets/3.0.15.cmake), kept because the machinery's checks need a table
+# whose every row the small fixture source tree can satisfy; nothing builds from it.
 # spec: BUILD.md "Targets" -- the row keys are documented in cmake/ITermTargets.cmake
 set(ITERM_LANGUAGES C OBJC)
 # The targets that include ColorPicker's headers and link it (cmake/ITermColorPicker.cmake).

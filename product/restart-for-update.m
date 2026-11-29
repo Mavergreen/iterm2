@@ -1,6 +1,6 @@
 // Mavericks iTerm2: the family updater's post-update helper (POST_UPDATE_HELPER). It plays the part
 // of upstream's in-app Sparkle once a new version is installed: it posts Sparkle's will-restart
-// notification, which patch 0004 has the app hear on the distributed center, and waits for the app to
+// notification, which patch 0019 has the app hear on the distributed center, and waits for the app to
 // acknowledge it (or, after 5 s without that, leaves it running, since quitting it then would be an
 // ordinary quit). Then it quits every running instance through its own applicationShouldTerminate:
 // and waits, as Sparkle's relauncher did, for them to exit. If a quit is declined, the app says so and
