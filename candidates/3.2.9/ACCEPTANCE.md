@@ -1,0 +1,51 @@
+# 3.2.9 candidate: by-hand acceptance on 10.9
+
+- Date: 2026-11-28. Machine: ultimate-hat (Mac OS X 10.9.5, 13F1911), the maintainer's Mac, driven by computer use
+  with the maintainer's authorization; the installed Mavericks iTerm2 (which hosts the driving session) untouched.
+- Build: `3.2.9-candidate.c9bc8b3ab80c`, a clean native build (record-build PASS: compat PASS, drivers PASS),
+  launched from the build directory with `open -n`. Candidate CI: run 46220038774.
+
+## Launch
+
+- Upstream's "Move to Applications folder?" prompt appears, as upstream's does for an app outside /Applications;
+  answered Do Not Move. The installed app lives in /Applications, so it does not ask there.
+- Upstream's crash reporter (UKCrashReporter) offered to send an older crash log (2026-11-24, a 3.0.15 build) to
+  upstream's server; answered Discard. 3.0.15 does the same at launch, so this is not a regression; whether a
+  Mavericks build should offer to send crash reports upstream at all is a question for the maintainer: they want reports to go to https://github.com/Mavergreen/iterm2/issues instead, right after this release (queued).
+- A window opens with a shell prompt.
+
+## SMOKE.md checks
+
+1. Window and shell: PASS. `echo $TERM_PROGRAM $TERM_PROGRAM_VERSION` prints `iTerm.app 3.2.9-candidate.c9bc8b3ab80c`.
+3. Own preferences domain: PASS. `defaults read dev.mavergreen.iterm2.candidate` prints the candidate's own settings
+   (the candidate's domain; the shipping app's is dev.mavergreen.iterm2.app).
+
+2. Preferences: PASS. General, Appearance, Profiles (with its General/Colors/Text/Window/Terminal/Session/Keys/
+   Advanced sub-tabs), Keys, Arrangements, Pointer and Advanced each draw. Notes: the Keys tab shows an
+   "Add Touch Bar Item" button, meaningless on 10.9 (cosmetic); the app menu says "About/Hide/Quit iTerm2"
+   (upstream's menu titles).
+
+4. Notes: PASS. Text typed into the Toolbelt's Notes is saved to
+   `~/Library/Application Support/Mavericks iTerm2 Candidate/notes.rtfd`; neither the installed app's support
+   folder nor upstream's has it. (The candidate's version.txt holds `0`: its CFBundleVersion, by design.)
+
+5. Inline image: PASS. An OSC 1337 inline PNG draws in the window.
+7. Check for Updates: PASS, with an observation. On this Mac the family updater is installed, so the check's
+   not-installed wording does not apply: the candidate's Check for Updates ran
+   `/Library/Application Support/Mavergreen/iterm2-updater.app --user`, which answered "Mavericks iTerm2
+   3.0.15-mavericks.18 is currently the newest version available": it speaks for the installed product, not
+   the candidate. Right for a release; for a candidate it answers about the other app (harmless: it changes
+   nothing about the candidate).
+
+6. Bell notification: PASS. With the candidate hidden, a bell posts "Bell: Session sleep #1 just rang a bell!";
+   clicking it brings the candidate and that session forward.
+8. scp: by the drivers only. The transfer menu is reachable only with shell integration, which this check
+   leaves absent; `scp-unavailable` covers the failure and its notification text.
+
+9. tmux: PASS, with tmux 3.8 (`/opt/pkg/bin/tmux -L acc329 -CC new -s acc`). The session opens as a native
+   window; `detach-client` detaches cleanly ("Detached"); `-CC attach -t acc` reopens it with its history.
+
+10. Hover: NOT SHOWN by computer use. A synthetic Command hold over `https://example.com/hover` (and over an
+    `.invalid` host) underlined nothing, so the tool cannot tell the app from itself here; left for the
+    maintainer by hand. The no-DNS half is the drivers' (`url-links`).
+
