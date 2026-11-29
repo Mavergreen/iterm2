@@ -1,0 +1,23 @@
+Hotkeys: a hotkey the system refuses is skipped, not a crash at launch.
+
+iTerm2 3.2.9 adds each registered hotkey to a list without checking
+that registration worked. When the system refuses one (another app
+already holds the key combination, or there is no window server), the
+list is handed nil and the app aborts while loading its profiles, at
+every launch. 3.0.15 went on without the hotkey; so does this build.
+
+--- a/sources/iTermBaseHotKey.m
++++ b/sources/iTermBaseHotKey.m
+@@ -111,7 +111,11 @@
+                                                                      target:self
+                                                                    selector:@selector(carbonHotkeyPressed:siblings:)
+                                                                    userData:nil] retain];
+-        [_carbonHotKeys addObject:newHotkey];
++        // Mavericks iTerm2: the system refuses a hotkey another app holds (or any, without a window server);
++        // go on without it, as 3.0.15 did, rather than abort inserting nil.
++        if (newHotkey) {
++            [_carbonHotKeys addObject:newHotkey];
++        }
+     }
+ 
+ }
