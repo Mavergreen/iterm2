@@ -32,7 +32,7 @@
 
 ## Departures from upstream
 
-Every way this build differs from upstream iTerm2 3.2.9 for a person using it, one row per patch or dropped dependency. A retire condition names who acts on it; "never" says why on 10.9 or for this product. This is the family's worked example (shipyard's queue item 178), and the columns may change when a second product adopts it.
+Every way this build differs from upstream iTerm2 3.2.9 for a person using it, one row per patch or dropped dependency. A retire condition names who acts on it; "never" says why on 10.9 or for this product. This is the family's worked example for a shared departures table, and the columns may change when a second product adopts it.
 
 | Departure | Cause | What a person sees | Retire when | Owner |
 |---|---|---|---|---|
@@ -48,7 +48,7 @@ Every way this build differs from upstream iTerm2 3.2.9 for a person using it, o
 | `patches/0015` | 10.9's IOKit lacks the constant 3.2.9 uses | none | — | never: 10.9's IOKit |
 | `patches/0016` | 10.9 hardware has no touch bar | no touch bar controls | — | never: no touch bar on 10.9 |
 | `patches/0017` | 10.9's libdispatch has no `dispatch_cancel` | none | now: Recaulk 20261122.5 provides `dispatch_cancel` (for a source, it calls `dispatch_source_cancel`) | here: retire right after 3.2.9-mavericks.1 |
-| `patches/0018` | NMSSH's prebuilt libssh2 1.7.0 (CVE-2019-3855) and OpenSSL 1.0.2g | scp downloads and uploads fail, saying why | the family has a maintained libssh2 and OpenSSL for 10.9 | libssh2 (shipyard QUEUE #179, not yet created), built against a family libressl |
+| `patches/0018` | NMSSH's prebuilt libssh2 1.7.0 (CVE-2019-3855) and OpenSSL 1.0.2g | scp downloads and uploads fail, saying why | the family has a maintained libssh2 and OpenSSL for 10.9 | a family libssh2 repo, built against a family libressl (proposed by shipyard 2026-11-29, not yet created) |
 | `patches/0019` | the family updater replaces the embedded Sparkle | Check for Updates opens the family updater; updates come from Mavergreen | — | never: the product uses the family updater |
 | `patches/0020` | 10.9 has no LocalAuthentication | the password manager opens without Touch ID or a system password prompt | — | never: no LocalAuthentication on 10.9 |
 | `patches/0021` | 10.9's NSPopover takes an older appearance type | help popovers use 10.9's HUD look | — | never: 10.9's AppKit |
