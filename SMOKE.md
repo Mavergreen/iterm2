@@ -22,6 +22,7 @@ Note each result, pass or fail, with anything surprising.
 8. **scp.** With shell integration absent, an scp transfer, if attempted, fails: the transfer menu says "Failed", and the "Download of … failed." (or Upload) notification's body says that scp is unavailable in this build and why.
 9. **tmux integration.** Run `/opt/pkg/bin/tmux -CC`. A tmux window opens as a native iTerm2 window. Then `/opt/pkg/bin/tmux -CC attach` from a second window, detach, and reattach. iTerm2 3.0.15 predates tmux 3.6: if integration doesn't work with it, note that and test with a tmux of 3.0.15's era, because the limitation predates this build.
 10. **Hover.** Hold Command over a URL. It underlines as a link at once, with no DNS lookup (CVE-2015-9231).
+11. **VoiceOver.** Turn VoiceOver on (⌘F5). In the window, VoiceOver reads the terminal's text: the prompt, and what you type. VO-arrows read it line by line and word by word. Select some text with the mouse: VoiceOver speaks the selection. Open a second tab (⌘T) and move VoiceOver to the tab bar: it says it is a tab group, names each tab by its title, and says which is selected. VO-Space on the other tab selects it. Turn VoiceOver off (⌘F5). The drivers check the same answers without speech (`voiceover`, `tab-bar-accessibility`, against 3.0.15's in `tests/fixtures/voiceover-3.0.15.tsv`); this check is the listening.
 
 ## After quitting
 
