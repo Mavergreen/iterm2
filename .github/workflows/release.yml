@@ -1,11 +1,11 @@
 name: release
 
 on:
-  # spec: shipyard SKILL.md "Creating a family repo" -- a branch builds too (the ver job publishes only
-  #       from main), so a first push to a branch proves CI before main exists; a candidate branch
-  #       builds its candidate upstream in candidate.yml instead of the shipping one here
+  # spec: shipyard SKILL.md "Shared shape" -- push to main, pull_request to main (the automerge gate) and
+  #       workflow_dispatch; a branch builds once, through its PR, never again for its push. A candidate
+  #       branch builds its candidate upstream in candidate.yml.
   push:
-    branches-ignore: ['renovate/**', 'candidate-**']
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
