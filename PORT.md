@@ -29,6 +29,39 @@
 | `product/iTermFamilyUpdaterPreferences.m` | reads and writes the family updater's `SUEnableAutomaticChecks` in its own defaults domain, for General › "Check for updates automatically" | none | the family's updater gives GUI apps their own preference |
 | `product/SUUpdater.m` | a class named `SUUpdater` with only `checkForUpdates:`, so upstream's compiled MainMenu.nib binds its menu item; no Sparkle code | none | the product compiles its own nibs |
 
+
+## Departures from upstream
+
+Every way this build differs from upstream iTerm2 3.2.9 for a person using it, one row per patch or dropped dependency. A retire condition names who acts on it; "never" says why on 10.9 or for this product. This is the family's worked example (shipyard's queue item 178), and the columns may change when a second product adopts it.
+
+| Departure | Cause | What a person sees | Retire when | Owner |
+|---|---|---|---|---|
+| `patches/0001` | clang22 rejects the implicit ARC conversions | none | upstream's pinned release has the casts | here: offer upstream (maintainer's word) |
+| `patches/0006` | product identity | its own support directory and preferences; upstream iTerm2's are never touched | — | never: runs beside upstream iTerm2 |
+| `patches/0007` | CVE-2023-46300, fixed upstream in 3.4.20 | tmux integration cancels a half-typed command first | the shipping upstream is 3.4.20 or later | here: upstream advancement |
+| `patches/0008` | CVE-2019-9535, fixed upstream in 3.3.6 | none, except that terminal output cannot run tmux commands | the shipping upstream is 3.3.6 or later | here: upstream advancement |
+| `patches/0010` | product identity | sessions of this app and of upstream iTerm2 never adopt each other | — | never: runs beside upstream iTerm2 |
+| `patches/0011` | the image decoder's sandbox allows only its real path | inline images work when the app is launched through a symlink | upstream's pinned release resolves the path | here: offer upstream (maintainer's word) |
+| `patches/0012` | ITERM2-URL-SCHEME and CVE-2023-46322; 3.2.9 checks only ssh links, loosely | an ssh: or telnet: link with an unusual user or host opens nothing | the shipping upstream has both checks | here: upstream advancement |
+| `patches/0013` | 10.9 has no Metal | the GPU renderer is never offered; the legacy renderer draws | — | never: no Metal on 10.9 |
+| `patches/0014` | a header 3.2.9 forgot to include | none | upstream's pinned release includes it | here: offer upstream (maintainer's word) |
+| `patches/0015` | 10.9's IOKit lacks the constant 3.2.9 uses | none | — | never: 10.9's IOKit |
+| `patches/0016` | 10.9 hardware has no touch bar | no touch bar controls | — | never: no touch bar on 10.9 |
+| `patches/0017` | 10.9's libdispatch has no `dispatch_cancel` | none | Recaulk provides `dispatch_cancel`, or upstream uses `dispatch_source_cancel` | Recaulk (not yet asked) |
+| `patches/0018` | NMSSH's prebuilt libssh2 1.7.0 (CVE-2019-3855) and OpenSSL 1.0.2g | scp downloads and uploads fail, saying why | the family has a maintained libssh2 and OpenSSL for 10.9 | unowned: no family repo has taken libssh2 or OpenSSL |
+| `patches/0019` | the family updater replaces the embedded Sparkle | Check for Updates opens the family updater; updates come from Mavergreen | — | never: the product uses the family updater |
+| `patches/0020` | 10.9 has no LocalAuthentication | the password manager opens without Touch ID or a system password prompt | — | never: no LocalAuthentication on 10.9 |
+| `patches/0021` | 10.9's NSPopover takes an older appearance type | help popovers use 10.9's HUD look | — | never: 10.9's AppKit |
+| `patches/0022` | 10.9 has no NSVisualEffectView | Open Quickly has no translucent backdrop | Recaulk provides an NSVisualEffectView stand-in | Recaulk (not yet asked) |
+| `patches/0023` | 10.9's NSViewController sends no viewDidLoad or viewWillAppear | none (the setup runs from awakeFromNib) | Recaulk's view-controller lifecycle bridge | Recaulk (queued here: the 3.0.15 tip-card item) |
+| `patches/0024` | 3.2.9 uses 10.10's accessibility API | none: VoiceOver reads as it did in 3.0.15 | — | never: 10.9's accessibility API |
+| `patches/0025` | CVE-2023-46301, fixed upstream in 3.4.20 | declining an upload a program asks for types nothing into the shell | the shipping upstream is 3.4.20 or later | here: upstream advancement |
+| `patches/0027` | upstream's runtime manifest changed shape, and the runtime it lists is not built for 10.9 | Python API scripts cannot run: the Scripts menu says the runtime is unavailable | a Python runtime the app can use on 10.9 (`/usr/local/mavergreen/python315` exists; untested) | here: QUEUE "Python scripting runtime from the family's own Python" |
+| `patches/0028` | 3.2.9 inserts nil when the system refuses a hotkey | a hotkey another app holds is skipped instead of crashing at launch | upstream's pinned release checks the registration | here: offer upstream (maintainer's word) |
+| Growl (`components/dependencies.tsv`) | defunct; prebuilt framework of unknown source and license | none: 3.2.9 itself notifies through Notification Center | — | never: upstream dropped it too |
+| NMSSH (`components/dependencies.tsv`) | as `patches/0018` | as `patches/0018` | as `patches/0018` | as `patches/0018` |
+| Sparkle (`components/dependencies.tsv`) | as `patches/0019` | as `patches/0019` | — | never: the product uses the family updater |
+
 ## Decisions recorded with the maintainer (2026-11-07)
 
 - Growl is dropped: notifications go through `NSUserNotificationCenter` (10.8+).
