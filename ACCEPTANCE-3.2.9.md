@@ -63,3 +63,17 @@
 - Quit by bundle id; the candidate's own "Quit iTerm2?" confirmation (two tabs open) answered OK.
 - `build/coexistence-evidence.sh after`: upstream iTerm2's preferences and support directories are unchanged.
 - The installed Mavericks iTerm2 ran throughout and was never driven.
+
+## Update over a running 3.0.15 (2026-11-29)
+
+The shipping build at 73b54a4, packaged locally (`build/package-pkg.sh`, iterm2-3.2.9-mavericks.1.pkg), installed
+with `installer` over the maintainer's running 3.0.15-mavericks.18, one window with a tmux client in it. Then the
+installed `Contents/MacOS/restart-for-update` ran, as the family updater runs it after an install.
+
+- The install succeeded with 3.0.15 running; it kept running until asked to quit.
+- The running 3.0.15 asked "Quit iTerm2?" and the helper waited until the maintainer answered OK: the quit prompt
+  appears on every update quit, as measured on 3.0.15-mavericks.2 (only its wording says whether sessions survive).
+- 3.2.9 relaunched from /Applications. With the maintainer's "Close windows when quitting an app" on, it opened a
+  fresh window, as 3.0.15's updates do; the tmux server outlived the quit, and the maintainer reattached.
+- 3.2.9 migrated the real settings forward: version.txt reads 3.2.9.1, the single hotkey moved into the profiles
+  (HotkeyMigratedFromSingleToMulti), the profiles and default profile are intact, and no crash report was written.
