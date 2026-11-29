@@ -45,7 +45,21 @@
 9. tmux: PASS, with tmux 3.8 (`/opt/pkg/bin/tmux -L acc329 -CC new -s acc`). The session opens as a native
    window; `detach-client` detaches cleanly ("Detached"); `-CC attach -t acc` reopens it with its history.
 
-10. Hover: NOT SHOWN by computer use. A synthetic Command hold over `https://example.com/hover` (and over an
-    `.invalid` host) underlined nothing, so the tool cannot tell the app from itself here; left for the
-    maintainer by hand. The no-DNS half is the drivers' (`url-links`).
+10. Hover: PASS, by the maintainer by hand (2026-11-28). Computer use could not show it: A synthetic Command hold over `https://example.com/hover` (and over an
+    `.invalid` host) underlined nothing, so the tool cannot tell the app from itself here; the maintainer checked it by hand.
+    The no-DNS half is the drivers' (`url-links`).
 
+11. VoiceOver: PASS. Computer use read the window ("Mavericks iTerm2 Candidate 1. zsh window, shell text, ...,
+    has keyboard focus"), VO-L's line and new output as it arrived, from the caption panel; the maintainer
+    listened to the rest by hand (2026-11-28):
+    - Selection: a mouse selection is not spoken, and 3.0.15 does not speak it either: no regression.
+    - Tab bar: each tab is named by its title ("z s h") and announced as "radio button, 1 of 2" / "2 of 2",
+      the role macOS gives each tab of a tab group (AXRadioButton under AXTabGroup); the
+      `tab-bar-accessibility` driver checks the group's role. VO-Space selects a tab.
+    - Line and word reading: good.
+
+## After quitting
+
+- Quit by bundle id; the candidate's own "Quit iTerm2?" confirmation (two tabs open) answered OK.
+- `build/coexistence-evidence.sh after`: upstream iTerm2's preferences and support directories are unchanged.
+- The installed Mavericks iTerm2 ran throughout and was never driven.
