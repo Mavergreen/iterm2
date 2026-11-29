@@ -78,7 +78,8 @@ set(ITERM_METADATA_IDS
 set(ITERM_TABLE_DRIVERS smoke tmux-control-c scp-failure restart-for-update
   updater-preferences image-decoder metal-unavailable support-directory
   support-migration tmux-injection url-command nib-load view-appearance
-  password-manager-auth tab-bar-accessibility voiceover python-runtime-unavailable upgrade)
+  password-manager-auth tab-bar-accessibility voiceover python-runtime-unavailable upgrade
+  hotkey-taken)
 # spec: INGREDIENTS.md "Conformance deviations" on-target:gui -- these need a window server, which the 10.9 guest
 #       lacks: record-build runs them, the guest names them NOT RUN (build/run-packed-drivers.sh)
 set(ITERM_TABLE_WINDOW_SERVER_DRIVERS nib-load view-appearance tab-bar-accessibility voiceover)
