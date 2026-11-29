@@ -51,6 +51,10 @@ jobs:
           [ "$u" != "$GITHUB_REF_NAME" ] && [ -f "candidates/$u/UPSTREAM_VERSION" ] \
             || { echo "::error::branch $GITHUB_REF_NAME names no tracked candidate (candidates/<version>)"; exit 1; }
           { echo "U=$u"; echo "MAVERICKS_BUILD_ROOT=$RUNNER_TEMP/mm-build"; echo "B=$RUNNER_TEMP/mm-build/iterm2-candidate"; echo "E=$RUNNER_TEMP/evidence"; } >> "$GITHUB_ENV"
+          # spec: release.yml "Build out of tree" -- VERSION is resolved before the tree is recorded, or the
+          #       configure writes it and the clean-tree check fails; a candidate ships under its own
+          #       identity, so this version only satisfies the configure
+          sh "$SHIPYARD_SCRIPTS/release-version.sh" --product iterm2 --mode auto > VERSION
       - name: Record the pre-build tree
         run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh" --record
       - name: Install the pinned Longboat and its 10.9 SDK, then the pinned clang22-cross and Recaulk
