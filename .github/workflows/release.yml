@@ -2,9 +2,10 @@ name: release
 
 on:
   # spec: shipyard SKILL.md "Creating a family repo" -- a branch builds too (the ver job publishes only
-  #       from main), so a first push to a branch proves CI before main exists
+  #       from main), so a first push to a branch proves CI before main exists; a candidate branch
+  #       builds its candidate upstream in candidate.yml instead of the shipping one here
   push:
-    branches-ignore: ['renovate/**']
+    branches-ignore: ['renovate/**', 'candidate-**']
   pull_request:
     branches: [main]
   workflow_dispatch:
