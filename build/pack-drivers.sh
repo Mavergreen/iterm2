@@ -4,7 +4,7 @@
 #          Packs BUILD_DIR's driver tests for the 10.9 guest, where a cross build's x86_64 drivers can run:
 #          every tests/drivers/driver-* executable, with ColorPicker.framework and the row's Recaulk stand-in
 #          dylibs (BUILD_DIR/stand-ins.txt; they load both from beside themselves), image_decoder, its sandbox profile and the sample PNG, as the image-decoder driver
-#          expects, and window-server.txt, the table's drivers that need a window server (build/run-packed-drivers.sh).
+#          expects, upgrade-3.0.15 beside driver-upgrade, and window-server.txt, the table's drivers that need a window server (build/run-packed-drivers.sh).
 #          Build the drivers target first.
 set -eu
 [ "$#" -eq 2 ] || { echo 'usage: pack-drivers.sh BUILD_DIR OUT_TAR' >&2; exit 2; }
@@ -24,6 +24,8 @@ trap 'rm -rf "$w"' EXIT
 cp "$d/window-server.txt" "$w/"
 cp "$d"/driver-* "$d/image_decoder" "$d/image_decoder.sb" "$src/images/BigArrow.png" "$w/"
 cp -R "$B/ColorPicker.framework" "$w/"
+# spec: BUILD.md "Acceptance on 10.9" -- driver-upgrade's 3.0.15 settings travel beside it
+[ ! -e "$d/driver-upgrade" ] || cp -R "$d/upgrade-3.0.15" "$w/" || { echo "pack-drivers: no $d/upgrade-3.0.15 beside driver-upgrade" >&2; exit 1; }
 [ -f "$B/stand-ins.txt" ] || { echo "pack-drivers: no $B/stand-ins.txt; configure the build again" >&2; exit 1; }
 while IFS= read -r s; do
   [ -n "$s" ] || continue

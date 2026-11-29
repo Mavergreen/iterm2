@@ -42,5 +42,13 @@ table=$(sed -n 's|^set(ITERM_TARGETS_FILE \[=*\[\(.*\)\]=*\])$|\1|p' "$inputs" 2
 want=$(awk '/^set\(ITERM_TABLE_WINDOW_SERVER_DRIVERS/ { f = 1 } f { print } f && /\)/ { exit }' "$table" 2>/dev/null | sed 's/#.*//; s/set(ITERM_TABLE_WINDOW_SERVER_DRIVERS//; s/)//; s/""//g' | tr ' ' '\n' | grep . | sort | tr '\n' ' ')
 got=$(sort "$T/p/window-server.txt" 2>/dev/null | tr '\n' ' ')
 [ -f "$T/p/window-server.txt" ] && [ "$got" = "$want" ] || fail "pack_window_server_list: the pack declares '$got', the table '$want'"
+# spec: BUILD.md "Acceptance on 10.9" -- the upgrade driver reads 3.0.15's settings from beside itself, so the
+#       guest, which has no source checkout, runs it from the pack
+if [ -e "$T/p/driver-upgrade" ]; then
+  [ -f "$T/p/upgrade-3.0.15/preferences.plist" ] && [ -f "$T/p/upgrade-3.0.15/support/version.txt" ] \
+    || fail "pack_upgrade_fixture: the pack has no upgrade-3.0.15 beside driver-upgrade"
+  ! grep -q "tests/fixtures/upgrade-3.0.15" "$T/p/driver-upgrade" \
+    || fail "pack_upgrade_fixture: driver-upgrade names the source checkout's fixture path"
+fi
 [ "$fails" -eq 0 ] || { echo "pack-drivers-test: $fails failure(s)" >&2; exit 1; }
 echo "pack-drivers-test: OK"
