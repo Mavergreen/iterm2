@@ -181,7 +181,7 @@ grep -q 'set(ITERM_COMPAT_ALLOW_SELECTORS "${ITERM_COMPAT_ALLOW_SELECTORS}" CACH
   || fail "compat_allow_selectors_reach_record_build: CMakeLists.txt does not cache them"
 # spec: BUILD.md "Targets" -- a table names every driver its build runs; 3.2.9 runs them all (3.0.15's, less
 #       upgrade-fixture, which only recorded 3.0.15's settings, plus 3.2.9's own)
-grep -q '^DRIVERS: smoke;tmux-control-c;scp-failure;restart-for-update;updater-preferences;image-decoder;metal-unavailable;support-directory;support-migration;tmux-injection;url-command;nib-load;view-appearance;password-manager-auth;tab-bar-accessibility;voiceover;python-runtime-unavailable;upgrade;hotkey-taken$' "$T/table.txt" \
+grep -q '^DRIVERS: smoke;tmux-control-c;scp-failure;restart-for-update;updater-preferences;image-decoder;metal-unavailable;support-directory;support-migration;tmux-injection;url-command;nib-load;view-appearance;password-manager-auth;tab-bar-accessibility;voiceover;python-runtime-unavailable;upgrade;hotkey-taken;crash-report$' "$T/table.txt" \
   || fail "shipping_table_drivers: $(grep '^DRIVERS' "$T/table.txt")"
 grep -q '^iterm_add_driver(\(smoke\|scp-failure\|url-command\)' "$REPO_ROOT/tests/drivers/CMakeLists.txt" && fail "drivers_from_table: tests/drivers/CMakeLists.txt still names a driver itself"
 # spec: BUILD.md "Targets" -- the table names the targets that include ColorPicker's headers and link it:

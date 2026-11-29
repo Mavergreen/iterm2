@@ -1,0 +1,1 @@
+After a crash, the report the app offers to send now opens a new issue on Mavergreen's GitHub for you to paste it into, instead of going to iTerm2's developers.

@@ -30,6 +30,10 @@ Each marker's `security/fixtures/<id>.txt` is an excerpt of what the feature loo
 | ITERM2-URL-SCHEME | after 3.0.15 | `ssh:` and `telnet:` links put their user and host into the command unchecked, so a link can pass `ssh` an option that runs code | fixed: `patches/0012` refuses a user or host that is not a plain name, as upstream's `168d0eee0f` and `ad73877882` do, both where it builds the `ssh`/`telnet` command and where a profile's custom command takes `$$HOST$$` and `$$USER$$`; the link's other parts are shell-escaped there. 3.2.9 itself checked only ssh links, and without the leading-character rule |
 | ITERM2-PYTHON-API | new in 3.2 | the Python API lets a local process drive the terminal | guarded: 3.2.9's Python API is off by default (an experimental advanced setting) and listens only on the loopback interface; a process the user did not launch from iTerm2 is asked about before it may connect. Its downloadable Python runtime is unavailable on this product (`patches/0027`): upstream's manifest is now a list, which 3.2.9 cannot read, so the download could only fail |
 
+## Crash reports
+
+At the launch after a crash, the app offers to report it. Report copies the crash log, with what the person adds to it, to the clipboard and opens a new issue on [Mavergreen/iterm2](https://github.com/Mavergreen/iterm2/issues) to paste it into; the app itself sends nothing (`patches/0029`). Upstream's reporter posted the log to upstream's crash form, which would send this build's crashes to people who did not make it.
+
 ## Reporting a problem
 
 Report a security problem in this build privately, with GitHub's "Report a vulnerability" on [Mavergreen/iterm2](https://github.com/Mavergreen/iterm2/security), not in a public issue. Problems in iTerm2 itself belong upstream at https://iterm2.com.

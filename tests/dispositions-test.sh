@@ -4,7 +4,7 @@
 #       source once patched: 3.2.9's own notifications already go through Notification Center, and patches
 #       0018 (scp) and 0019 (updater) remove the rest, each patch touching only the files its contract lists,
 #       while the callers and the stored names (GrowlTrigger, PTYSession, the "BM Growl" key) stay
-#       byte-identical; the patch set is exactly the shipping one (0001, 0006-0008, 0010-0016, 0018-0025, 0027, 0028);
+#       byte-identical; the patch set is exactly the shipping one (0001, 0006-0008, 0010-0016, 0018-0025, 0027-0029);
 #       no Mavergreen identity is a literal; the nib shim stands alone.
 set -eu
 # platform: modern macOS's en_US.UTF-8 sort ignores case and 10.9's sorts by byte; the file lists compare sorted
@@ -41,8 +41,9 @@ expect='0001-image-decoder-arc-bridges.patch
 0024-voiceover-bridge.patch
 0025-upload-cancel-sends-control-c.patch
 0027-python-runtime-unavailable.patch
-0028-hotkey-refused-not-fatal.patch'
-[ "$(cd "$REPO_ROOT/patches" && ls *.patch)" = "$expect" ] || fail "the patch set is not exactly 0001, 0006-0008, 0010-0016, 0018-0025, 0027 and 0028"
+0028-hotkey-refused-not-fatal.patch
+0029-crash-reports-to-product-issues.patch'
+[ "$(cd "$REPO_ROOT/patches" && ls *.patch)" = "$expect" ] || fail "the patch set is not exactly 0001, 0006-0008, 0010-0016, 0018-0025 and 0027-0029"
 
 touches() { # PATCH -- the files a patch writes, sorted, one per line
   sed -n 's|^+++ b/||p' "$REPO_ROOT/patches/$1" | sort | tr '\n' ' '
@@ -71,6 +72,7 @@ done <<'EOT'
 0025-upload-cancel-sends-control-c.patch sources/PTYSession.m
 0027-python-runtime-unavailable.patch sources/iTermPythonRuntimeDownloader.h sources/iTermPythonRuntimeDownloader.m
 0028-hotkey-refused-not-fatal.patch sources/iTermBaseHotKey.m
+0029-crash-reports-to-product-issues.patch ThirdParty/UKCrashReporter/UKCrashReporter.h ThirdParty/UKCrashReporter/UKCrashReporter.m
 EOT
 [ -z "$(grep -l '^+++ /dev/null$' "$REPO_ROOT"/patches/*.patch)" ] || fail "a patch deletes a file: $(grep -l '^+++ /dev/null$' "$REPO_ROOT"/patches/*.patch)"
 
@@ -131,6 +133,13 @@ if sh "$SHIPYARD_SCRIPTS/apply_patches.sh" "$T/src" "$REPO_ROOT/patches" >"$T/lo
   grep -q 'kTransferrableFileStatusStarting' "$T/src/sources/SCPFile.m" \
     && grep -q 'didFinishTransmissionWithError:error' "$T/src/sources/SCPFile.m" \
     || fail "an scp transfer does not end in a reported error"
+  # spec: SECURITY.md "Crash reports" -- a crash report goes to this product's issues page, never to
+  #       upstream's form: Send files it there and nothing in the reporter posts anywhere
+  uk="$T/src/ThirdParty/UKCrashReporter/UKCrashReporter.m"
+  ! grep -qE 'CRASH_REPORT_CGI_URL|NSURLSession|NSURLConnection|HTTPMethod' "$uk" \
+    || fail "the crash reporter can still post a report"
+  awk '/^-\(IBAction\)[[:space:]]*sendCrashReport:/,/^\}/' "$uk" | grep -q 'UKCrashReporterFileReport(' \
+    || fail "Send does not file the report on the product's issues page"
 else
   cat "$T/log" >&2; fail "the patches do not apply to the pinned source without fuzz"
 fi

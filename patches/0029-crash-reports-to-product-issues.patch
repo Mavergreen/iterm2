@@ -1,0 +1,201 @@
+Send files a crash report on this product's issues page, never upstream's form.
+
+Upstream's UKCrashReporter offers, at the launch after a crash, to POST the
+crash log to iterm2.com's crash-report form, which would hand upstream reports
+about a build it did not make. Send (now Report) copies the report to the
+clipboard and opens a new issue in the repository whose releases page is
+ITERM_RELEASES_URL, saying to paste it there; nothing is sent from the app.
+The explanation says so, and the e-mail line goes, since an issue names its
+author.
+
+--- a/ThirdParty/UKCrashReporter/UKCrashReporter.h
++++ b/ThirdParty/UKCrashReporter/UKCrashReporter.h
+@@ -11,6 +11,7 @@
+ // -----------------------------------------------------------------------------
+ 
+ #import <Foundation/Foundation.h>
++#import <AppKit/AppKit.h>
+ #import "UKNibOwner.h"
+ 
+ 
+@@ -28,6 +29,14 @@
+ */
+ void	UKCrashReporterCheckForCrash(void);
+ 
++/* Files a report on this product's issues page, never upstream's form: puts the
++	report on the pasteboard and hands open() a new-issue address, titled, whose
++	body says to paste it. Nothing is sent. The page is the issues page of the
++	repository whose releases page is ITERM_RELEASES_URL.
++*/
++NSURL*	UKCrashReporterNewIssueURL(NSString* title);
++void	UKCrashReporterFileReport(NSString* title, NSString* report, NSPasteboard* pasteboard, void (^open)(NSURL* url));
++
+ 
+ // -----------------------------------------------------------------------------
+ //	Classes:
+--- a/ThirdParty/UKCrashReporter/UKCrashReporter.m
++++ b/ThirdParty/UKCrashReporter/UKCrashReporter.m
+@@ -16,6 +16,31 @@
+ 
+ NSString*    UKCrashReporterFindTenFiveCrashReportPath( NSString* appName, NSArray *folders );
+ 
++// A query value: every byte but an unreserved ASCII one percent-encoded
++static NSString *UKCrashReporterQueryValue(NSString *value) {
++    NSCharacterSet *unreserved = [NSCharacterSet characterSetWithCharactersInString:
++        @"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"];
++    return [value stringByAddingPercentEncodingWithAllowedCharacters:unreserved];
++}
++
++NSURL *UKCrashReporterNewIssueURL(NSString *title) {
++    NSURL *releases = [NSURL URLWithString:@ITERM_RELEASES_URL];
++    NSURL *newIssue = [[releases URLByDeletingLastPathComponent] URLByAppendingPathComponent:@"issues/new"];
++    NSString *body = [NSString stringWithFormat:@"%@ %@ copied its report to your clipboard. Paste it below this line.\n\n",
++                      [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleName"] ?: @"iTerm2",
++                      [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @""];
++    return [NSURL URLWithString:[NSString stringWithFormat:@"%@?title=%@&body=%@",
++                                 newIssue.absoluteString,
++                                 UKCrashReporterQueryValue(title),
++                                 UKCrashReporterQueryValue(body)]];
++}
++
++void UKCrashReporterFileReport(NSString *title, NSString *report, NSPasteboard *pasteboard, void (^open)(NSURL *url)) {
++    [pasteboard clearContents];
++    [pasteboard setString:report ?: @"" forType:NSPasteboardTypeString];
++    open(UKCrashReporterNewIssueURL(title));
++}
++
+ static NSString *UKReadErrorLog(void) {
+     NSString *executableName =
+         [[[NSBundle mainBundle] infoDictionary] objectForKey:(id)kCFBundleExecutableKey];
+@@ -67,15 +92,6 @@
+     NSAutoreleasePool*    pool = [[NSAutoreleasePool alloc] init];
+ 
+     NS_DURING
+-        // Try whether the classes we need to talk to the CGI are present:
+-        Class            NSMutableURLRequestClass = NSClassFromString( @"NSMutableURLRequest" );
+-        Class            NSURLConnectionClass = NSClassFromString( @"NSURLConnection" );
+-        if( NSMutableURLRequestClass == Nil || NSURLConnectionClass == Nil )
+-        {
+-            [pool release];
+-            NS_VOIDRETURN;
+-        }
+-        
+         // Get the log file, its last change date and last report date:
+         NSString*        appName = [[[NSBundle mainBundle] infoDictionary] objectForKey: @"CFBundleExecutable"];
+         NSArray *folders = @[ [@"~/Library/Logs/DiagnosticReports/" stringByExpandingTildeInPath],
+@@ -174,9 +190,7 @@
+ NSString*    gCrashLogString = nil;
+ 
+ 
+-@implementation UKCrashReporter {
+-    NSURLSessionDataTask *_dataTask;
+-}
++@implementation UKCrashReporter
+ 
+ -(id)    initWithLogString: (NSString*)theLog
+ {
+@@ -202,9 +216,6 @@
+ 
+ -(void) dealloc
+ {
+-    [_dataTask release];
+-    _dataTask = nil;
+-    
+     [super dealloc];
+ }
+ 
+@@ -231,7 +242,13 @@
+         explanation = [[NSLocalizedStringFromTable(@"FEEDBACK_EXPLANATION_TEXT",@"UKCrashReporter",@"") mutableCopy] autorelease];
+     [explanation replaceOccurrencesOfString: @"%%APPNAME" withString: appName
+                                     options: 0 range: NSMakeRange(0, [explanation length])];
++    if( gCrashLogString )
++        explanation = [NSMutableString stringWithFormat:
++            @"It appears that %@ crashed the last time it was used. To report it, click Report: "
++            @"the crash log below is copied to your clipboard, and a new issue opens on GitHub for you to paste it into. "
++            @"Nothing is sent from here.", appName];
+     [explanationField setStringValue: explanation];
++    [sendButton setTitle: @"Report"];
+     
+     // Insert user name and e-mail address into the information field:
+     NSMutableString*    userMessage = nil;
+@@ -248,8 +265,11 @@
+ 
+     [userMessage replaceOccurrencesOfString: @"%%LONGUSERNAME" withString: NSFullUserName()
+                 options: 0 range: NSMakeRange(0, [userMessage length])];
+-    [userMessage replaceOccurrencesOfString: @"%%EMAILADDRESS" withString: emailAddr
+-                options: 0 range: NSMakeRange(0, [userMessage length])];
++    // A GitHub issue already says who filed it
++    NSMutableArray *lines = [[[userMessage componentsSeparatedByString:@"\n"] mutableCopy] autorelease];
++    [lines filterUsingPredicate:[NSPredicate predicateWithFormat:@"NOT (SELF CONTAINS %@)", @"%%EMAILADDRESS"]];
++    [userMessage setString:[lines componentsJoinedByString:@"\n"]];
++    (void)emailAddr;
+     [informationField setString: userMessage];
+     
+     // Show the crash log to the user:
+@@ -284,54 +304,21 @@
+ 
+ -(IBAction)    sendCrashReport: (id)sender
+ {
+-    NSString            *boundary = @"0xKhTmLbOuNdArY";
+     NSMutableString*    crashReportString = [NSMutableString string];
+-    [crashReportString appendString: [informationField string]];
++    [crashReportString appendString: [informationField string] ?: @""];
+     [crashReportString appendString: @"\n==========\n"];
+-    [crashReportString appendString: [crashLogField string]];
+-    [crashReportString replaceOccurrencesOfString: boundary withString: @"USED_TO_BE_KHTMLBOUNDARY" options: 0 range: NSMakeRange(0, [crashReportString length])];
+-    NSData*                crashReport = [crashReportString dataUsingEncoding: NSUTF8StringEncoding];
+-    
+-    // Prepare a request:
+-    NSMutableURLRequest *postRequest = [NSMutableURLRequest requestWithURL: [NSURL URLWithString: NSLocalizedStringFromTable( @"CRASH_REPORT_CGI_URL", @"UKCrashReporter", @"" )]];
+-    NSString            *contentType = [NSString stringWithFormat:@"multipart/form-data; boundary=%@",boundary];
+-    NSString            *agent = @"UKCrashReporter";
+-    
+-    // Add form trappings to crashReport:
+-    NSData*            header = [[NSString stringWithFormat:@"--%@\r\nContent-Disposition: form-data; name=\"crashlog\"\r\n\r\n", boundary] dataUsingEncoding:NSUTF8StringEncoding];
+-    NSMutableData*    formData = [[header mutableCopy] autorelease];
+-    [formData appendData: crashReport];
+-    [formData appendData:[[NSString stringWithFormat:@"\r\n--%@--\r\n",boundary] dataUsingEncoding:NSUTF8StringEncoding]];
+-    
+-    // setting the headers:
+-    [postRequest setHTTPMethod: @"POST"];
+-    [postRequest setValue: contentType forHTTPHeaderField: @"Content-Type"];
+-    [postRequest setValue: agent forHTTPHeaderField: @"User-Agent"];
+-    NSString *contentLength = [NSString stringWithFormat:@"%lu", (unsigned long)[formData length]];
+-    [postRequest setValue: contentLength forHTTPHeaderField: @"Content-Length"];
+-    [postRequest setHTTPBody: formData];
+-    
+-    // Go into progress mode and kick off the HTTP post:
+-    [progressIndicator startAnimation: self];
+-    [sendButton setEnabled: NO];
+-    [remindButton setEnabled: NO];
+-    [discardButton setEnabled: NO];
+-
+-    _dataTask = [[NSURLSession sharedSession] dataTaskWithRequest:postRequest completionHandler:^(NSData * _Nullable data, NSURLResponse * _Nullable response, NSError * _Nullable error) {
+-        if (error) {
+-            [self performSelectorOnMainThread: @selector(showFinishedMessage:) withObject: error waitUntilDone: NO];
+-            return;
+-        }
+-        // Now that we successfully sent this crash, don't report it again:
+-        if (!feedbackMode) {
+-            [[NSUserDefaults standardUserDefaults] setFloat: [[NSDate date] timeIntervalSince1970] forKey:@"UKCrashReporterLastCrashReportDate"];
+-            [[NSUserDefaults standardUserDefaults] synchronize];
+-        }
++    [crashReportString appendString: [crashLogField string] ?: @""];
+ 
+-        [self performSelectorOnMainThread: @selector(showFinishedMessage:) withObject: nil waitUntilDone: NO];
+-    }];
+-    [_dataTask retain];
+-    [_dataTask resume];
++    UKCrashReporterFileReport(feedbackMode ? @"Feedback" : @"Crash report", crashReportString,
++                              [NSPasteboard generalPasteboard], ^(NSURL *url) {
++        [[NSWorkspace sharedWorkspace] openURL:url];
++    });
++    // Now that this crash is filed, don't offer it again:
++    if (!feedbackMode) {
++        [[NSUserDefaults standardUserDefaults] setFloat: [[NSDate date] timeIntervalSince1970] forKey:@"UKCrashReporterLastCrashReportDate"];
++        [[NSUserDefaults standardUserDefaults] synchronize];
++    }
++    [self showFinishedMessage: nil];
+ }
+ 
+ 
