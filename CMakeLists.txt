@@ -130,7 +130,7 @@ mavericks_add_updater_app(
   CONFIRM_BODY "iTerm2 restarts now; sessions that can be restored come back."
   POST_UPDATE_HELPER "/Applications/Mavericks iTerm2.app/Contents/MacOS/restart-for-update")
 if(NOT MAVERICKS_UPDATER_BUNDLE_ID STREQUAL ITERM_UPDATER_BUNDLE_ID)
-  message(FATAL_ERROR "the updater is ${MAVERICKS_UPDATER_BUNDLE_ID} but patch 0004 launches ${ITERM_UPDATER_BUNDLE_ID}")
+  message(FATAL_ERROR "the updater is ${MAVERICKS_UPDATER_BUNDLE_ID} but patch 0019 launches ${ITERM_UPDATER_BUNDLE_ID}")
 endif()
 # spec: BUILD.md "Updates" -- the updater ships with the app, so building the app builds it
 add_dependencies(iTerm2-app ${MAVERICKS_UPDATER_TARGET})

@@ -1,5 +1,5 @@
 // Mavericks iTerm2: the version comparison iTerm2's incompatible-software checks used from Sparkle
-// (patch 0004 removes Sparkle). Dotted numbers compare numerically, a missing component counting as 0;
+// (patch 0019 removes Sparkle). Dotted numbers compare numerically, a missing component counting as 0;
 // at equal numbers, a version with a suffix ("6.6.2b1", "7.3.3 (beta)") is a prerelease, older than
 // the plain release, and two suffixes compare numerically. tests/version-compare-test.sh pins this.
 

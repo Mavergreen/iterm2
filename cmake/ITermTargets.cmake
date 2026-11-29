@@ -50,7 +50,7 @@
 #   PRODUCT_SOURCES this product's own sources, relative to PRODUCT_DIR (product/SUUpdater.m, product/iTermFamilyVersion.m,
 #                   product/iTermFamilyUpdaterPreferences.m)
 #   UPDATER_ID     ON: compile with ITERM_UPDATER_BUNDLE_ID="<UPDATER_BUNDLE_ID>" and
-#                  ITERM_RELEASES_URL="<RELEASES_URL>" (patch 0004's
+#                  ITERM_RELEASES_URL="<RELEASES_URL>" (patch 0019's
 #                  checkForUpdates: is in iTermApplicationDelegate.m, which iTerm2Shared compiles)
 #
 # platform: CLANG_ENABLE_MODULES=YES in the project lets Xcode auto-link frameworks from imports; this

@@ -6,8 +6,12 @@
 #       in-tree targets linked directly, APR from the pinned SDK's dylib (never a .tbd), the SDK
 #       metadata overlay only on the targets that opt in, the Core Data model never compiled, and an
 #       unknown setting or exported variable refused rather than dropped.
+#       The machinery is exercised on a four-target fixture table (tests/fixtures/targets-four.cmake) that the
+#       small fixture source tree satisfies; the shipping table's own rows are checked further down.
 set -eu
 REPO_ROOT=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
+FIXTURE_TABLE="$REPO_ROOT/tests/fixtures/targets-four.cmake"
+SHIP_TABLE="$REPO_ROOT/cmake/targets/$(cat "$REPO_ROOT/UPSTREAM_VERSION").cmake"
 T=$(mktemp -d "${TMPDIR:-/tmp}/iterm-targets-test.XXXXXX")
 trap '[ -n "${KEEP:-}" ] || rm -rf "$T"' EXIT
 T=$(CDPATH= cd "$T" && pwd -P)
@@ -64,7 +68,7 @@ string(APPEND r "METADATA \${m}\n")
 file(WRITE "\${CMAKE_BINARY_DIR}/report.txt" "\${r}")
 EOF
   "$CMAKE" -S "$T/p" -B "$T/b" -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_OBJC_COMPILER=/usr/bin/clang \
-    -DTABLE="${TABLE:-$REPO_ROOT/cmake/targets/3.0.15.cmake}" \
+    -DTABLE="${TABLE:-$FIXTURE_TABLE}" \
     >"$T/log" 2>&1
 }
 has() { grep -qF -- "$1 $2 " "$T/b/report.txt" && grep -F -- "$1 $2 " "$T/b/report.txt" | grep -qF -- "$3"; }
@@ -140,71 +144,57 @@ fixture 'list(APPEND ITERM_ROW_iTerm2Shared CXX_STANDARD "gnu++11 -O0")' && fail
 (TABLE=/nonexistent/targets.cmake fixture '') && fail "missing_table_refused: accepted" \
   || grep -q 'ITERM_TARGETS_FILE' "$T/log" || fail "missing_table_refused: the refusal does not name ITERM_TARGETS_FILE"
 
-# spec: candidates/README.md -- the 3.2.9 table: iTerm2SharedARC (new since 3.0.15), ARC, its pch, sources/proto first
+# spec: BUILD.md "Targets" -- the shipping (3.2.9) table: iTerm2SharedARC (new since 3.0.15), ARC, its pch, sources/proto first
 printf 'include("%s")\nforeach(t IN LISTS ITERM_TARGETS)\n  message("${t}: ${ITERM_ROW_${t}}")\nendforeach()\nmessage("LANGUAGES: ${ITERM_LANGUAGES}")\nmessage("METADATA: ${ITERM_METADATA_IDS}")\nmessage("COLORPICKER: ${ITERM_COLORPICKER_TARGETS}")\nmessage("ALLOW: ${ITERM_COMPAT_ALLOW_SELECTORS}")\nmessage("DRIVERS: ${ITERM_TABLE_DRIVERS}")\n' \
-  "$REPO_ROOT/candidates/3.2.9/targets.cmake" > "$T/read-table.cmake"
-"$CMAKE" -P "$T/read-table.cmake" > "$T/table.txt" 2>&1 || fail "candidate_table_has_shared_arc: the 3.2.9 table does not load: $(tail -1 "$T/table.txt")"
+  "$SHIP_TABLE" > "$T/read-table.cmake"
+"$CMAKE" -P "$T/read-table.cmake" > "$T/table.txt" 2>&1 || fail "shipping_table_has_shared_arc: $SHIP_TABLE does not load: $(tail -1 "$T/table.txt")"
 row=$(grep '^iTerm2SharedARC: ' "$T/table.txt" || :)
-[ -n "$row" ] || fail "candidate_table_has_shared_arc: no iTerm2SharedARC row"
-case "$row" in *"ARC;ON;"*) ;; *) fail "candidate_table_has_shared_arc: not ARC: $row" ;; esac
-case "$row" in *"PREFIX_HEADER;sources/iTerm2.pch;"*) ;; *) fail "candidate_table_has_shared_arc: not sources/iTerm2.pch" ;; esac
-case "$row" in *"INCLUDES;sources/proto;"*) ;; *) fail "candidate_table_has_shared_arc: sources/proto is not first" ;; esac
-grep -q '^iTerm2: .*LINK;iTerm2Shared;iTerm2SharedARC' "$T/table.txt" || fail "candidate_table_has_shared_arc: iTerm2 does not link both shared libraries"
-grep -q '^LANGUAGES: C;OBJC;CXX;OBJCXX$' "$T/table.txt" || fail "candidate_table_languages: $(grep LANGUAGES "$T/table.txt")"
-# spec: BUILD.md "Targets" -- the table names the targets that include ColorPicker's headers and link it:
-#       3.2.9's ARC library includes them too
+[ -n "$row" ] || fail "shipping_table_has_shared_arc: no iTerm2SharedARC row"
+case "$row" in *"ARC;ON;"*) ;; *) fail "shipping_table_has_shared_arc: not ARC: $row" ;; esac
+case "$row" in *"PREFIX_HEADER;sources/iTerm2.pch;"*) ;; *) fail "shipping_table_has_shared_arc: not sources/iTerm2.pch" ;; esac
+case "$row" in *"INCLUDES;sources/proto;"*) ;; *) fail "shipping_table_has_shared_arc: sources/proto is not first" ;; esac
+grep -q '^iTerm2: .*LINK;iTerm2Shared;iTerm2SharedARC' "$T/table.txt" || fail "shipping_table_has_shared_arc: iTerm2 does not link both shared libraries"
+grep -q '^LANGUAGES: C;OBJC;CXX;OBJCXX$' "$T/table.txt" || fail "shipping_table_languages: $(grep LANGUAGES "$T/table.txt")"
 # spec: INGREDIENTS.md "Deviations" -- 3.2.9 sends to these 10.10 classes only behind a guard (or, for
 #       the Open Quickly view, patch 0022), so the app links them weakly
 for c in NSTitlebarAccessoryViewController NSVisualEffectView WKWebView WKWebViewConfiguration WKWebsiteDataStore WKUserContentController WKProcessPool WKPreferences; do
-  grep -q "^iTerm2: .*WEAK_CLASSES;\([A-Za-z]*;\)*$c\(;\|\$\)" "$T/table.txt" || fail "candidate_weak_classes: iTerm2 does not weak-link $c"
-  grep -q -- "- \*\*A weak reference to a post-10.9 class.\*\*.*$c" "$REPO_ROOT/INGREDIENTS.md" || fail "candidate_weak_classes_declared: INGREDIENTS.md does not name $c"
+  grep -q "^iTerm2: .*WEAK_CLASSES;\([A-Za-z]*;\)*$c\(;\|\$\)" "$T/table.txt" || fail "shipping_weak_classes: iTerm2 does not weak-link $c"
+  grep -q -- "- \*\*A weak reference to a post-10.9 class.\*\*.*$c" "$REPO_ROOT/INGREDIENTS.md" || fail "shipping_weak_classes_declared: INGREDIENTS.md does not name $c"
 done
 # spec: INGREDIENTS.md "Deviations" -- the tab bar's elements are Recaulk's RecaulkAccessibilityElement
 #       (patch 0024), from the stand-in dylib the app links and carries, not a weak NSAccessibilityElement
 grep -q '^iTerm2: .*WEAK_CLASSES;\([A-Za-z]*;\)*NSAccessibilityElement\(;\|$\)' "$T/table.txt" \
-  && fail "candidate_stand_ins: iTerm2 still weak-links NSAccessibilityElement"
-grep -q '^iTerm2: .*STAND_INS;RecaulkAppKit\(;\|$\)' "$T/table.txt" || fail "candidate_stand_ins: iTerm2 does not link Recaulk's RecaulkAppKit stand-in"
+  && fail "shipping_stand_ins: iTerm2 still weak-links NSAccessibilityElement"
+grep -q '^iTerm2: .*STAND_INS;RecaulkAppKit\(;\|$\)' "$T/table.txt" || fail "shipping_stand_ins: iTerm2 does not link Recaulk's RecaulkAppKit stand-in"
 # spec: BUILD.md "Targets" -- the app links Recaulk's Objective-C providers (the 10.9 implementations of the
-#       methods its recipes declare); 3.0.15's app links none, so its binary is unchanged
-grep -q '^iTerm2: .*OBJC_PROVIDERS;ALL' "$T/table.txt" || fail "candidate_links_objc_providers: iTerm2 links no providers"
-grep -q 'OBJC_PROVIDERS' "$REPO_ROOT/cmake/targets/3.0.15.cmake" && fail "shipping_links_no_objc_providers: 3.0.15 names providers"
+#       methods its recipes declare)
+grep -q '^iTerm2: .*OBJC_PROVIDERS;ALL' "$T/table.txt" || fail "shipping_links_objc_providers: iTerm2 links no providers"
 grep -q 'objc-provider-link-args.sh' "$REPO_ROOT/cmake/ITermTargets.cmake" || fail "objc_providers_through_shipyard: ITermTargets.cmake does not ask shipyard for the link arguments"
 # spec: INGREDIENTS.md "Deviations" -- the compat guard's selector list allows exactly the selectors the
-#       candidate table names, each one declared; 3.0.15 allows none; the build hands them to record-build
-grep -q '^ALLOW: labelColor;secondaryLabelColor$' "$T/table.txt" || fail "candidate_compat_allow_selectors: $(grep '^ALLOW' "$T/table.txt")"
+#       shipping table names, each one declared; the build hands them to record-build
+grep -q '^ALLOW: labelColor;secondaryLabelColor$' "$T/table.txt" || fail "shipping_compat_allow_selectors: $(grep '^ALLOW' "$T/table.txt")"
 for sel in labelColor secondaryLabelColor; do
   grep -q -- "- \*\*A post-10.9 selector the compat guard's list allows.\*\*.*\`$sel\`" "$REPO_ROOT/INGREDIENTS.md" \
-    || fail "candidate_compat_allow_selectors_declared: INGREDIENTS.md does not declare $sel"
+    || fail "shipping_compat_allow_selectors_declared: INGREDIENTS.md does not declare $sel"
 done
-grep -q 'ITERM_COMPAT_ALLOW_SELECTORS' "$REPO_ROOT/cmake/targets/3.0.15.cmake" && fail "shipping_allows_no_selectors: 3.0.15 allows some"
 grep -q 'set(ITERM_COMPAT_ALLOW_SELECTORS "${ITERM_COMPAT_ALLOW_SELECTORS}" CACHE INTERNAL' "$REPO_ROOT/CMakeLists.txt" \
   || fail "compat_allow_selectors_reach_record_build: CMakeLists.txt does not cache them"
-# spec: BUILD.md "Targets" -- a table names every driver its build runs; 3.0.15 runs them all, and so does
-#       3.2.9, which adds support-migration, python-runtime-unavailable and hotkey-taken
+# spec: BUILD.md "Targets" -- a table names every driver its build runs; 3.2.9 runs them all (3.0.15's, less
+#       upgrade-fixture, which only recorded 3.0.15's settings, plus 3.2.9's own)
 grep -q '^DRIVERS: smoke;tmux-control-c;scp-failure;restart-for-update;updater-preferences;image-decoder;metal-unavailable;support-directory;support-migration;tmux-injection;url-command;nib-load;view-appearance;password-manager-auth;tab-bar-accessibility;voiceover;python-runtime-unavailable;upgrade;hotkey-taken$' "$T/table.txt" \
-  || fail "candidate_table_drivers: $(grep '^DRIVERS' "$T/table.txt")"
-printf 'include("%s")\nmessage("${ITERM_TABLE_DRIVERS}")\n' "$REPO_ROOT/cmake/targets/3.0.15.cmake" > "$T/read-ship-drv.cmake"
-[ "$("$CMAKE" -P "$T/read-ship-drv.cmake" 2>&1)" = "smoke;tmux-control-c;tmux-injection;support-directory;url-command;scp-failure;restart-for-update;updater-preferences;image-decoder;upgrade-fixture" ] \
-  || fail "shipping_table_drivers: 3.0.15 runs $("$CMAKE" -P "$T/read-ship-drv.cmake" 2>&1)"
+  || fail "shipping_table_drivers: $(grep '^DRIVERS' "$T/table.txt")"
 grep -q '^iterm_add_driver(\(smoke\|scp-failure\|url-command\)' "$REPO_ROOT/tests/drivers/CMakeLists.txt" && fail "drivers_from_table: tests/drivers/CMakeLists.txt still names a driver itself"
-grep -q '^COLORPICKER: iTerm2Shared;iTerm2SharedARC;iTerm2$' "$T/table.txt" || fail "candidate_table_colorpicker_targets: $(grep COLORPICKER "$T/table.txt")"
-printf 'include("%s")\nmessage("${ITERM_COLORPICKER_TARGETS}")\n' "$REPO_ROOT/cmake/targets/3.0.15.cmake" > "$T/read-ship-cp.cmake"
-[ "$("$CMAKE" -P "$T/read-ship-cp.cmake" 2>&1)" = "iTerm2Shared;iTerm2" ] || fail "shipping_table_colorpicker_targets: 3.0.15 is not iTerm2Shared;iTerm2"
+# spec: BUILD.md "Targets" -- the table names the targets that include ColorPicker's headers and link it:
+#       3.2.9's ARC library includes them too
+grep -q '^COLORPICKER: iTerm2Shared;iTerm2SharedARC;iTerm2$' "$T/table.txt" || fail "shipping_table_colorpicker_targets: $(grep COLORPICKER "$T/table.txt")"
 grep -q 'iterm_link_colorpicker(${ITERM_COLORPICKER_TARGETS})' "$REPO_ROOT/CMakeLists.txt" || fail "colorpicker_targets_from_table: CMakeLists.txt does not link the table's targets"
-printf 'include("%s")\nmessage("LANGUAGES: ${ITERM_LANGUAGES}")\n' "$REPO_ROOT/cmake/targets/3.0.15.cmake" > "$T/read-ship.cmake"
-[ "$("$CMAKE" -P "$T/read-ship.cmake" 2>&1)" = "LANGUAGES: C;OBJC" ] || fail "shipping_table_languages: 3.0.15 is not C;OBJC"
 # spec: BUILD.md "Targets" -- the Recaulk recipes come with the table: each upstream selects its own, and the
-#       shipping table keeps exactly the ones it had
-for id in appkit-accessibility-v4 appkit-control-v3 foundation-filemanager-v3 appkit-viewcontroller-v3 foundation-objcruntime-v3 corefoundation-availability-v1 foundation-string-v2 appkit-view-v4 appkit-window-v5 appkit-alert-v2 appkit-application-v1 appkit-tabview-v1 appkit-tabviewitem-v1 appkit-nib-v2 appkit-attributedstring-v1 appkit-textattachment-v1 appkit-appearance-name-v2 appkit-cell-properties-v5 appkit-textfield-v2 appkit-event-v3 appkit-text-v2 appkit-graphics-v2 appkit-menuitem-v2 appkit-color-v3 appkit-graphicscontext-v2 foundation-timer-v2 foundation-locale-codes-v1; do
-  grep -q "^METADATA: .*$id" "$T/table.txt" || fail "candidate_table_metadata_ids: no $id"
-done
+#       shipping table keeps exactly the ones it has (a combined recipe in place of each one it contains)
 for id in foundation-objcruntime-macros-v1 foundation-objcruntime-macros-v2 foundation-array-generics-v2 appkit-view-properties-v2 appkit-alert-style-v1 appkit-view-v3 appkit-window-v4 appkit-control-v2 appkit-viewcontroller-v2 appkit-nib-v1 appkit-appearance-name-v1 appkit-cell-properties-v4 appkit-textfield-properties-v1 appkit-event-v2 appkit-textalignment-v1 appkit-compositing-v1 appkit-menuitem-identifier-v1 appkit-color-separator-v1 appkit-color-v2; do
-  grep -q "^METADATA: .*$id\(;\|\$\)" "$T/table.txt" && fail "candidate_table_metadata_ids: still selects $id, which a combined recipe contains"
+  grep -q "^METADATA: .*$id\(;\|\$\)" "$T/table.txt" && fail "shipping_table_metadata_ids: still selects $id, which a combined recipe contains"
 done
-printf 'include("%s")\nmessage("${ITERM_METADATA_IDS}")\n' "$REPO_ROOT/cmake/targets/3.0.15.cmake" > "$T/read-ship-ids.cmake"
-[ "$("$CMAKE" -P "$T/read-ship-ids.cmake" 2>&1)" = "foundation-array-generics-v2;foundation-dictionary-generics-v1;foundation-set-generics-v1;foundation-orderedset-generics-v1;foundation-maptable-generics-v1;foundation-enumerator-generics-v1;foundation-directoryenumerator-generics-v1;foundation-objcruntime-macros-v1;foundation-rectedge-v1;appkit-view-properties-v1;appkit-control-properties-v1;appkit-cell-properties-v1;appkit-textfield-properties-v1;appkit-windowcontroller-properties-v1;appkit-event-stage-v1;appkit-window-v1;appkit-titlebar-accessory-v1;appkit-searchfield-delegate-v1;appkit-textalignment-v1;webkit-wkwebview-v1;launchservices-default-app-v2" ] \
-  || fail "shipping_table_metadata_ids: 3.0.15's recipes changed"
-sed '/ITERM_METADATA_IDS/,/)/d' "$REPO_ROOT/cmake/targets/3.0.15.cmake" > "$T/no-ids.cmake"
+grep -q '^METADATA: foundation-array-v3;foundation-dictionary-v2;foundation-set-v2;foundation-orderedset-v2;foundation-maptable-v2;foundation-enumerator-v2;foundation-filemanager-v3;foundation-objcruntime-v3;foundation-geometry-v2;appkit-view-v4;appkit-control-v3;appkit-cell-properties-v5;appkit-textfield-v2;appkit-windowcontroller-properties-v1;appkit-event-v3;appkit-window-v5;appkit-viewcontroller-v3;appkit-searchfield-delegate-v1;appkit-text-v2;webkit-wkwebview-v1;launchservices-default-app-v2;corefoundation-availability-v1;appkit-graphics-v2;appkit-alert-v2;appkit-buttoncell-names-v1;appkit-accessibility-v4;foundation-filecoordinator-v2;foundation-string-v2;foundation-keyvalueobserving-v2;appkit-color-v3;appkit-graphicscontext-v2;foundation-timer-v2;appkit-appearance-name-v2;appkit-menuitem-v2;foundation-url-v2;foundation-attributedstring-v2;foundation-locale-codes-v1;appkit-tablecolumn-title-v1;appkit-application-v1;appkit-tabview-v1;appkit-tabviewitem-v1;appkit-nib-v2;appkit-attributedstring-v1;appkit-textattachment-v1$' "$T/table.txt" || fail "shipping_table_metadata_ids: 3.2.9's recipes changed: $(grep '^METADATA' "$T/table.txt")"
+sed '/ITERM_METADATA_IDS/,/)/d' "$FIXTURE_TABLE" > "$T/no-ids.cmake"
 grep -q ITERM_METADATA_IDS "$T/no-ids.cmake" && fail "table_without_metadata_ids_refused: fixture still names them"
 (TABLE="$T/no-ids.cmake" fixture '') && fail "table_without_metadata_ids_refused: accepted" \
   || grep -q 'ITERM_METADATA_IDS' "$T/log" || fail "table_without_metadata_ids_refused: the refusal does not name ITERM_METADATA_IDS"
@@ -228,9 +218,9 @@ gate() { # COMPILER [EXTRA-ARGS...] -- configure the real CMakeLists with fixtur
   c=$1; shift
   rm -rf "$T/g"; mkdir -p "$T/g"
   : > "$T/g/resources.zip"; : > "$T/g/recipes.json"; : > "$T/g/deps.tsv"
-  printf 'set(ITERM_UPSTREAM_VERSION 3.0.15)\nset(ITERM_SOURCE_DIR [[%s]])\nset(ITERM_RESOURCES_ZIP [[%s]])\nset(ITERM_RESOURCES_SHA256 %s)\nset(ITERM_CLANG22_VERSION %s)\nset(ITERM_RECAULK_RECIPES [[%s]])\nset(ITERM_CLANG22_COMPILER [[%s]])\nset(ITERM_DEPENDENCY_MANIFEST [[%s]])\nset(ITERM_MODE mavericks)\nset(ITERM_TARGETS_FILE [[%s]])\n%s\n' \
-    "$S" "$T/g/resources.zip" "${GATE_SHA:-90e6f2bd3eb2d245f4ab2c9f856c627c8a1536bac024fb3989db417bc3147565}" \
-    "${GATE_PIN:-22.1.8-mavericks.12}" "$T/g/recipes.json" "$c" "$T/g/deps.tsv" "$REPO_ROOT/cmake/targets/3.0.15.cmake" "${GATE_PATCHES-set(ITERM_PATCHES_DIR [[$T/patches]])}" > "$T/g/inputs.cmake"
+  printf 'set(ITERM_UPSTREAM_VERSION %s)\nset(ITERM_SOURCE_DIR [[%s]])\nset(ITERM_RESOURCES_ZIP [[%s]])\nset(ITERM_RESOURCES_SHA256 %s)\nset(ITERM_CLANG22_VERSION %s)\nset(ITERM_RECAULK_RECIPES [[%s]])\nset(ITERM_CLANG22_COMPILER [[%s]])\nset(ITERM_DEPENDENCY_MANIFEST [[%s]])\nset(ITERM_MODE mavericks)\nset(ITERM_TARGETS_FILE [[%s]])\n%s\n' \
+    "$(cat "$REPO_ROOT/UPSTREAM_VERSION")" "$S" "$T/g/resources.zip" "${GATE_SHA:-90e6f2bd3eb2d245f4ab2c9f856c627c8a1536bac024fb3989db417bc3147565}" \
+    "${GATE_PIN:-22.1.8-mavericks.12}" "$T/g/recipes.json" "$c" "$T/g/deps.tsv" "$SHIP_TABLE" "${GATE_PATCHES-set(ITERM_PATCHES_DIR [[$T/patches]])}" > "$T/g/inputs.cmake"
   printf '%s\n' "${GATE_RESOURCES-set(ITERM_RESOURCES_DIR [[$REPO_ROOT/resources]])}" >> "$T/g/inputs.cmake"
   # platform: CMake defaults to the host's arch, arm64 on Apple Silicon, which the 10.9 SDK lacks, and its
   #           compiler check would fail before the gate under test; name x86_64
@@ -254,17 +244,15 @@ if [ -n "${CLANG22:-}" ]; then
   { logged "not the family's clang 22" || logged "compiles only with"; } && fail "the installed clang22 was refused"
   grep -q 'Check for working OBJC compiler: '"$CLANG22"' - skipped\|The OBJC compiler identification is Clang 22' "$T/log" \
     || fail "configure did not detect the installed clang22"
-  # spec: BUILD.md "Build evidence" -- a build dir reconfigured from a candidate's inputs to the shipping ones
-  #       keeps none of the candidate's allowed selectors
+  # spec: BUILD.md "Build evidence" -- a build dir reconfigured from inputs whose table allows selectors (the
+  #       shipping one) to inputs whose table allows none keeps none of the first table's allowed selectors
   gate "$CLANG22" -DITERM_INPUTS_FILE="$T/g/inputs.cmake" || :
-  sed -i '' "s|$REPO_ROOT/cmake/targets/3.0.15.cmake|$REPO_ROOT/candidates/3.2.9/targets.cmake|" "$T/g/inputs.cmake"
-  "$CMAKE" -S "$REPO_ROOT" -B "$T/g/b" >"$T/log" 2>&1 || :
   grep -q '^ITERM_COMPAT_ALLOW_SELECTORS:INTERNAL=labelColor;secondaryLabelColor$' "$T/g/b/CMakeCache.txt" \
-    || fail "allowed_selectors_cached: the candidate's are not in the cache ($(grep ALLOW_SELECTORS "$T/g/b/CMakeCache.txt"))"
-  sed -i '' "s|$REPO_ROOT/candidates/3.2.9/targets.cmake|$REPO_ROOT/cmake/targets/3.0.15.cmake|" "$T/g/inputs.cmake"
+    || fail "allowed_selectors_cached: the shipping table's are not in the cache ($(grep ALLOW_SELECTORS "$T/g/b/CMakeCache.txt"))"
+  sed -i '' "s|$SHIP_TABLE|$FIXTURE_TABLE|" "$T/g/inputs.cmake"
   "$CMAKE" -S "$REPO_ROOT" -B "$T/g/b" >"$T/log" 2>&1 || :
   grep -q '^ITERM_COMPAT_ALLOW_SELECTORS:INTERNAL=$' "$T/g/b/CMakeCache.txt" \
-    || fail "allowed_selectors_not_inherited: the shipping reconfigure kept $(grep ALLOW_SELECTORS "$T/g/b/CMakeCache.txt")"
+    || fail "allowed_selectors_not_inherited: the reconfigure kept $(grep ALLOW_SELECTORS "$T/g/b/CMakeCache.txt")"
   GATE_PIN=22.1.7-mavericks.1 gate "$CLANG22" -DITERM_INPUTS_FILE="$T/g/inputs.cmake" && fail "a clang22 other than the pin was accepted"
   logged "not the pinned clang22 22.1.7" || fail "a clang22 other than the pin was not refused by version"
   GATE_SHA=0123abcd gate "$CLANG22" -DITERM_INPUTS_FILE="$T/g/inputs.cmake" && fail "a short resource SHA-256 was accepted"
@@ -308,7 +296,7 @@ else
 fi
 rm "$T/patches/0099-delete-gone.patch"; cp "$T/sources.keep" "$T/sources.cmake"
 
-# spec: candidates/README.md "3.2.9" -- 10.9 has no Metal: the export's not-compiled .metal files are left
+# spec: BUILD.md "Targets" -- 10.9 has no Metal: the export's not-compiled .metal files are left
 #       out, any other not-compiled type is refused by name, and a row can leave out sources and add defines
 cp "$T/sources.cmake" "$T/sources.keep"
 echo 'set(ITERM2_NOT_COMPILED [[sourcecode.metal:sources/Shaders/Cell.metal]])' >> "$T/sources.cmake"

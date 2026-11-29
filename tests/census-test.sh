@@ -35,7 +35,7 @@ set(ITERM_CLANG22_COMPILER [==[$COMPILER]==])
 set(ITERM_CLANG22_VERSION [==[$(cat "$REPO_ROOT/components/clang22/version")]==])
 set(ITERM_DEPENDENCY_MANIFEST [==[$T/deps.tsv]==])
 set(ITERM_MODE [==[$(sh "$SCRIPTS/mavericks_mode.sh")]==])
-set(ITERM_TARGETS_FILE [==[$REPO_ROOT/cmake/targets/3.0.15.cmake]==])
+set(ITERM_TARGETS_FILE [==[$REPO_ROOT/cmake/targets/$(cat "$REPO_ROOT/UPSTREAM_VERSION").cmake]==])
 set(ITERM_PATCHES_DIR [==[$REPO_ROOT/patches]==])
 set(ITERM_RESOURCES_DIR [==[$REPO_ROOT/resources]==])
 EOC

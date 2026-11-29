@@ -57,13 +57,13 @@ fresh_repo() { # a copy of this checkout's build inputs, with fixture pins
   mkdir -p "$T/repo/cmake"; cp -R "$REPO_ROOT/cmake/targets" "$T/repo/cmake/targets"
   cp "$REPO_ROOT/components/dependencies.tsv" "$T/repo/components/dependencies.tsv"
   res_manifests "$T/repo/resources"
-  printf 'REPO=https://github.com/gnachman/iTerm2\nREF=v3.0.15\nDIGEST=%s\nSHA256=%s\n' "$DIGEST" "$SRC_SHA" \
+  printf 'REPO=https://github.com/gnachman/iTerm2\nREF=v3.2.9\nDIGEST=%s\nSHA256=%s\n' "$DIGEST" "$SRC_SHA" \
     > "$T/repo/components/iterm2/version"
-  printf 'URL=file://%s\nSHA256=%s\nVERSION=3.0.15\n' "$T/resources.zip" "$RES_SHA" \
+  printf 'URL=file://%s\nSHA256=%s\nVERSION=3.2.9\n' "$T/resources.zip" "$RES_SHA" \
     > "$T/repo/components/iterm2-resources/version"
   echo 22.1.8-mavericks.12 > "$T/repo/components/clang22/version"
   echo 20261107.2 > "$T/repo/components/recaulk/version"
-  echo 3.0.15 > "$T/repo/UPSTREAM_VERSION"
+  echo 3.2.9 > "$T/repo/UPSTREAM_VERSION"
   printf -- '--- a/image_decoder/image_decoder.m\n+++ b/image_decoder/image_decoder.m\n@@ -1,3 +1,3 @@\n line one\n-old\n+new\n line three\n' \
     > "$T/repo/patches/0001-fixture.patch"
   rm -rf "$T/cache"
@@ -97,7 +97,7 @@ prepare || { cat "$T/log" >&2; fail "ok: prepare-inputs.sh failed"; }
 [ "$before" = "$(snapshot)" ] || fail "ok: the checkout changed"
 if [ -f "$T/out/inputs.cmake" ]; then
   [ "$(cmake_var ITERM_SOURCE_DIR)" = "$T/out/source" ] || fail "ok: ITERM_SOURCE_DIR"
-  [ "$(cmake_var ITERM_RESOURCES_ZIP)" = "$T/cache/iTerm2-resources-3.0.15-$RES_SHA.zip" ] || fail "ok: ITERM_RESOURCES_ZIP"
+  [ "$(cmake_var ITERM_RESOURCES_ZIP)" = "$T/cache/iTerm2-resources-3.2.9-$RES_SHA.zip" ] || fail "ok: ITERM_RESOURCES_ZIP"
   [ "$(cmake_var ITERM_RECAULK_RECIPES)" = "$T/root/usr/local/mavergreen/recaulk/share/sdk-metadata/recipes.json" ] \
     || fail "ok: ITERM_RECAULK_RECIPES"
   case "$(cmake_var ITERM_CLANG22_COMPILER)" in
@@ -105,7 +105,7 @@ if [ -f "$T/out/inputs.cmake" ]; then
     *) fail "ok: ITERM_CLANG22_COMPILER is not the verified tree's clang" ;;
   esac
   [ "$(cmake_var ITERM_DEPENDENCY_MANIFEST)" = "$T/repo/components/dependencies.tsv" ] || fail "ok: ITERM_DEPENDENCY_MANIFEST"
-  [ "$(cmake_var ITERM_UPSTREAM_VERSION)" = 3.0.15 ] || fail "ok: ITERM_UPSTREAM_VERSION"
+  [ "$(cmake_var ITERM_UPSTREAM_VERSION)" = 3.2.9 ] || fail "ok: ITERM_UPSTREAM_VERSION"
   [ "$(cmake_var ITERM_RESOURCES_DIR)" = "$T/repo/resources" ] || fail "resources_dir_shipping: ITERM_RESOURCES_DIR"
   # spec: BUILD.md "Identity and coexistence" -- the shipping pins build the shipping identity
   grep -q '^set(ITERM_CANDIDATE \[==\[\]==\])$' "$T/out/inputs.cmake" || fail "candidate_empty_shipping: ITERM_CANDIDATE is not empty"
@@ -132,8 +132,8 @@ fresh_repo; sed "s/^SHA256=.*/SHA256=$RES_SHA/" "$T/repo/components/iterm2/versi
 cat "$T/v" > "$T/repo/components/iterm2/version"; must_refuse wrong-source-hash
 fresh_repo; sed "s/^SHA256=.*/SHA256=$SRC_SHA/" "$T/repo/components/iterm2-resources/version" > "$T/v"
 cat "$T/v" > "$T/repo/components/iterm2-resources/version"; must_refuse wrong-resource-hash
-fresh_repo; echo 3.0.16 > "$T/repo/UPSTREAM_VERSION"; must_refuse upstream-version-mismatch
-fresh_repo; sed 's/^VERSION=.*/VERSION=3.0.14/' "$T/repo/components/iterm2-resources/version" > "$T/v"
+fresh_repo; echo 3.2.10 > "$T/repo/UPSTREAM_VERSION"; must_refuse upstream-version-mismatch
+fresh_repo; sed 's/^VERSION=.*/VERSION=3.2.8/' "$T/repo/components/iterm2-resources/version" > "$T/v"
 cat "$T/v" > "$T/repo/components/iterm2-resources/version"; must_refuse resource-version-mismatch
 fresh_repo; mv "$T/shipyard/MavericksXcodeInputs.cmake" "$T/hidden.cmake"; must_refuse absent-released-module
 mv "$T/hidden.cmake" "$T/shipyard/MavericksXcodeInputs.cmake"
@@ -150,9 +150,9 @@ must_refuse unreadable-recipes; grep -q 'not readable' "$T/log" || fail "unreada
 chmod 644 "$T/root/usr/local/mavergreen/recaulk/share/sdk-metadata/recipes.json"
 fresh_repo; printf -- '--- a/image_decoder/image_decoder.m\n+++ b/image_decoder/image_decoder.m\n@@ -1,3 +1,3 @@\n line one\n-gone\n+new\n line three\n' \
   > "$T/repo/patches/0001-fixture.patch"; must_refuse stale-patch
-fresh_repo; printf 'REPO=https://github.com/gnachman/iTerm2\nREF=v3.0.15\nDIGEST=$(touch %s/pwned)\nSHA256=%s\n' "$T" "$SRC_SHA" \
+fresh_repo; printf 'REPO=https://github.com/gnachman/iTerm2\nREF=v3.2.9\nDIGEST=$(touch %s/pwned)\nSHA256=%s\n' "$T" "$SRC_SHA" \
   > "$T/repo/components/iterm2/version"; must_refuse shell-in-pin
-fresh_repo; printf 'URL=file://%s/a]==]b.zip\nSHA256=%s\nVERSION=3.0.15\n' "$T" "$RES_SHA" \
+fresh_repo; printf 'URL=file://%s/a]==]b.zip\nSHA256=%s\nVERSION=3.2.9\n' "$T" "$RES_SHA" \
   > "$T/repo/components/iterm2-resources/version"; must_refuse cmake-syntax-in-pin
 
 fresh_repo; Q="$T/quote\"dir"
@@ -229,7 +229,7 @@ grep -q 'candidate name' "$T/log" || fail "candidate_name_refused: $(tail -1 "$T
 
 # spec: BUILD.md "Targets" -- the inputs name the targets table: the shipping version's, or the candidate's own
 fresh_repo; prepare || { tail -3 "$T/log" >&2; fail "shipping_inputs_name_shipping_table: prepare failed"; }
-[ "$(cmake_var ITERM_TARGETS_FILE)" = "$T/repo/cmake/targets/3.0.15.cmake" ] \
+[ "$(cmake_var ITERM_TARGETS_FILE)" = "$T/repo/cmake/targets/3.2.9.cmake" ] \
   || fail "shipping_inputs_name_shipping_table: $(cmake_var ITERM_TARGETS_FILE)"
 fresh_repo; cand_pins "$T/repo/candidates/9.0"; mkdir -p "$T/repo/candidates/9.0/patches"
 candidate 9.0 || { tail -3 "$T/log" >&2; fail "candidate_inputs_name_candidate_table: candidate.sh failed"; }

@@ -1,30 +1,45 @@
 tmux integration: never send server-controlled values as commands (CVE-2019-9535).
 
 Backported from upstream b316c29f4b (3.3.6), "Do not send
-server-controlled values in tmux integration mode", adapted to 3.0.15.
+server-controlled values in tmux integration mode". Ported from 3.0.15's
+patch 0008, whose hunks fit 3.2.9 better than upstream's own.
 
 - Sessions are targeted by number ($N) everywhere: attach, kill, rename,
   list-windows, link-window, new-window and rename-window. A session's
   name is the server's to choose, and it used to be spliced into these
-  commands; four of them did not even escape it. list-sessions now
-  reports "#{session_id} #{session_name}", and the dashboard's tables
-  carry iTermTmuxSessionObject (number and name) and show the name only.
-  Upstream added iTermTmuxSessionObject as its own file; here it lives in
-  TmuxController.[hm], so the Xcode project's source list stands.
-- Options this app stores in the server (@affinities, @origins, @hidden)
-  are written hex-encoded behind upstream's prefixes (a_, o_, i_). A
-  value returned by the server can therefore never close the quotes of
-  the command that writes it back. Plain values from upstream iTerm2 or
-  an older build are still read; a malformed encoded value reads as
-  empty. The encoding is of UTF-8 bytes: NSString's hexEncodedString
-  encodes UTF-16 units, which do not survive a round trip for non-ASCII.
+  commands. list-sessions now reports "#{session_id} #{session_name}",
+  and the dashboard's tables carry iTermTmuxSessionObject (number and
+  name) and show the name only. Upstream added iTermTmuxSessionObject as
+  its own file; here it lives in TmuxController.[hm], so the exported
+  source list stands. 3.2.9's new-window takes an initial directory, and
+  its command builder (the iTermInitialDirectory category) now takes the
+  session's number too.
+- Options this app stores in the server (@affinities, @origins, @hidden,
+  and 3.2.9's @hotkeys and @tab_colors) are written hex-encoded behind
+  upstream's prefixes (a_, o_, i_, h_, t_). A value returned by the
+  server can therefore never close the quotes of the command that writes
+  it back. Plain values from upstream iTerm2 or an older build are still
+  read; a malformed encoded value reads as empty. The encoding is of
+  UTF-8 bytes: NSString's hexEncodedString encodes UTF-16 units, which
+  do not survive a round trip for non-ASCII.
 - A window name typed by the user is escaped as one quoted argument.
-- 3.0.15 has none of what upstream's fix also changed for set-titles-
-  string, status-left/right polling, hotkeys or tab colors.
+- 3.2.9 has none of what upstream's fix also changed for set-titles-
+  string or status-left/right polling.
 
+--- a/sources/PTYSession.m
++++ b/sources/PTYSession.m
+@@ -4437,7 +4437,7 @@
+         [theGuid isEqualToString:_profile[KEY_GUID]]) {
+         Profile *profile = [[ProfileModel sessionsInstance] bookmarkWithGuid:theGuid];
+         [_tmuxController renameWindowWithId:_delegate.tmuxWindow
+-                                  inSession:nil
++                            inSessionNumber:nil
+                                      toName:profile[KEY_NAME]];
+         _tmuxTitleOutOfSync = NO;
+     }
 --- a/sources/TmuxController.h
 +++ b/sources/TmuxController.h
-@@ -14,6 +14,13 @@
+@@ -16,6 +16,13 @@
  @class PseudoTerminal;
  @class EquivalenceClassSet;
  
@@ -38,25 +53,27 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
  // Posted when sessions change (names, addition, deletion)
  extern NSString *const kTmuxControllerSessionsDidChange;
  // Posted after detaching
-@@ -36,7 +43,7 @@
+@@ -38,7 +45,7 @@
  @property(nonatomic, readonly) TmuxGateway *gateway;
  @property(nonatomic, retain) NSMutableDictionary *windowPositions;
  @property(nonatomic, copy) NSString *sessionName;
 -@property(nonatomic, retain) NSArray *sessions;
 +@property(nonatomic, copy) NSArray<iTermTmuxSessionObject *> *sessionObjects;
  @property(nonatomic, assign) BOOL ambiguousIsDoubleWidth;
+ @property(nonatomic, assign) NSInteger unicodeVersion;
  @property(nonatomic, readonly) NSString *clientName;
- @property(nonatomic, readonly) int sessionId;
-@@ -86,7 +93,7 @@
-          resizedBy:(int)amount
-       horizontally:(BOOL)wasHorizontal;
- - (void)splitWindowPane:(int)wp vertically:(BOOL)splitVertically;
--- (void)newWindowInSession:(NSString *)targetSession afterWindowWithName:(NSString *)predecessorWindow;
-+- (void)newWindowInSessionNumber:(NSNumber *)sessionNumber;
+@@ -99,8 +106,8 @@
+ - (void)splitWindowPane:(int)wp
+              vertically:(BOOL)splitVertically
+        initialDirectory:(iTermInitialDirectory *)initialDirectory;
+-- (void)newWindowInSession:(NSString *)targetSession
+-          initialDirectory:(iTermInitialDirectory *)initialDirectory;
++- (void)newWindowInSessionNumber:(NSNumber *)sessionNumber
++                initialDirectory:(iTermInitialDirectory *)initialDirectory;
  
- - (PseudoTerminal *)windowWithAffinityForWindowId:(int)wid;
- // nil: Open in a new window
-@@ -102,22 +109,24 @@
+ - (void)selectPane:(int)windowPane;
+ 
+@@ -123,9 +130,11 @@
  
  - (void)killWindowPane:(int)windowPane;
  - (void)killWindow:(int)window;
@@ -67,6 +84,12 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
 +- (void)renameWindowWithId:(int)windowId
 +           inSessionNumber:(NSNumber *)sessionNumber
 +                    toName:(NSString *)newName;
+ - (void)setHotkeyForWindowPane:(int)windowPane to:(NSDictionary *)hotkey;
+ - (NSDictionary *)hotkeyForWindowPane:(int)windowPane;
+ 
+@@ -133,18 +142,18 @@
+ - (NSString *)tabColorStringForWindowPane:(int)windowPane;
+ 
  - (void)linkWindowId:(int)windowId
 -           inSession:(NSString *)sessionName
 -           toSession:(NSString *)targetSession;
@@ -95,7 +118,33 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
  - (void)saveWindowOrigins;
 --- a/sources/TmuxController.m
 +++ b/sources/TmuxController.m
-@@ -49,11 +49,62 @@
+@@ -50,12 +50,12 @@
+ 
+ @implementation iTermInitialDirectory(Tmux)
+ 
+-- (NSString *)tmuxNewWindowCommandInSession:(NSString *)session
+-                         recyclingSupported:(BOOL)recyclingSupported {
++- (NSString *)tmuxNewWindowCommandInSessionNumber:(NSNumber *)sessionNumber
++                               recyclingSupported:(BOOL)recyclingSupported {
+     NSArray *args = @[ @"new-window", @"-PF '#{window_id}'" ];
+ 
+-    if (session) {
+-        NSString *targetSessionArg = [NSString stringWithFormat:@"\"%@:+\"", [session stringByEscapingQuotes]];
++    if (sessionNumber) {
++        NSString *targetSessionArg = [NSString stringWithFormat:@"\"$%d:+\"", sessionNumber.intValue];
+         NSArray *insertionArguments = @[ @"-a",
+                                          @"-t",
+                                          targetSessionArg ];
+@@ -65,7 +65,7 @@
+ }
+ 
+ - (NSString *)tmuxNewWindowCommandRecyclingSupported:(BOOL)recyclingSupported {
+-    return [self tmuxNewWindowCommandInSession:nil recyclingSupported:recyclingSupported];
++    return [self tmuxNewWindowCommandInSessionNumber:nil recyclingSupported:recyclingSupported];
+ }
+ 
+ - (NSString *)tmuxSplitWindowCommand:(int)wp vertically:(BOOL)splitVertically
+@@ -112,11 +112,64 @@
  
  @end
  
@@ -115,6 +164,8 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
 +static NSString *const iTermTmuxEncodingPrefixAffinities = @"a_";
 +static NSString *const iTermTmuxEncodingPrefixOrigins = @"o_";
 +static NSString *const iTermTmuxEncodingPrefixHidden = @"i_";
++static NSString *const iTermTmuxEncodingPrefixHotkeys = @"h_";
++static NSString *const iTermTmuxEncodingPrefixTabColors = @"t_";
 +
 +static NSString *iTermTmuxEncoded(NSString *string, NSString *prefix) {
 +    NSData *data = [string dataUsingEncoding:NSUTF8StringEncoding];
@@ -159,7 +210,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
      int numOutstandingWindowResizes_;
      NSMutableDictionary *windowPositions_;
      NSSize lastSize_;  // last size for windowDidChange:
-@@ -83,7 +134,7 @@
+@@ -153,7 +206,7 @@
  @synthesize gateway = gateway_;
  @synthesize windowPositions = windowPositions_;
  @synthesize sessionName = sessionName_;
@@ -168,39 +219,47 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
  @synthesize ambiguousIsDoubleWidth = ambiguousIsDoubleWidth_;
  @synthesize sessionId = sessionId_;
  
-@@ -106,6 +157,7 @@
+@@ -190,6 +243,7 @@
  
  - (void)dealloc {
      [_clientName release];
 +    [sessionObjects_ release];
+     [_paneIDs release];
      [gateway_ release];
      [windowPanes_ release];
-     [windows_ release];
-@@ -335,7 +387,7 @@
+@@ -210,7 +264,6 @@
+     [_fontOverrides release];
+     [_pendingNewWindows release];
+     [sessionName_ release];
+-    [sessions_ release];
+     [super dealloc];
+ }
+ 
+@@ -463,7 +516,7 @@
      NSString *setSizeCommand = [NSString stringWithFormat:@"refresh-client -C %d,%d",
-              (int)size.width, (int)size.height];
+              size.width, size.height];
      NSString *listWindowsCommand = [NSString stringWithFormat:@"list-windows -F %@", kListWindowsFormat];
 -    NSString *listSessionsCommand = @"list-sessions -F \"#{session_name}\"";
 +    NSString *listSessionsCommand = @"list-sessions -F \"#{session_id} #{session_name}\"";
      NSString *getAffinitiesCommand = [NSString stringWithFormat:@"show -v -q -t $%d @affinities", sessionId_];
      NSString *getOriginsCommand = [NSString stringWithFormat:@"show -v -q -t $%d @origins", sessionId_];
-     NSString *getHiddenWindowsCommand = [NSString stringWithFormat:@"show -v -q -t $%d @hidden", sessionId_];
-@@ -689,11 +741,10 @@
+     NSString *getHotkeysCommand = [NSString stringWithFormat:@"show -v -q -t $%d @hotkeys", sessionId_];
+@@ -929,10 +982,10 @@
           responseSelector:nil];
  }
  
 -- (void)newWindowInSession:(NSString *)targetSession
--       afterWindowWithName:(NSString *)predecessorWindow
+-          initialDirectory:(iTermInitialDirectory *)initialDirectory {
+-    [gateway_ sendCommand:[initialDirectory tmuxNewWindowCommandInSession:targetSession
+-                                                       recyclingSupported:self.recyclingSupported]
 +- (void)newWindowInSessionNumber:(NSNumber *)sessionNumber
- {
--    [gateway_ sendCommand:[NSString stringWithFormat:@"new-window -a -t \"%@:+\" -PF '#{window_id}'",
--                           [targetSession stringByEscapingQuotes]]
-+    [gateway_ sendCommand:[NSString stringWithFormat:@"new-window -a -t \"$%d:+\" -PF '#{window_id}'",
-+                           sessionNumber.intValue]
++                initialDirectory:(iTermInitialDirectory *)initialDirectory {
++    [gateway_ sendCommand:[initialDirectory tmuxNewWindowCommandInSessionNumber:sessionNumber
++                                                             recyclingSupported:self.recyclingSupported]
             responseTarget:nil
           responseSelector:nil];
  }
-@@ -726,7 +777,7 @@
+@@ -966,7 +1019,7 @@
           responseSelector:nil];
  }
  
@@ -209,7 +268,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
  {
      [gateway_ sendCommand:[NSString stringWithFormat:@"unlink-window -k -t @%d", windowId]
             responseTarget:nil
-@@ -736,13 +787,14 @@
+@@ -976,13 +1029,14 @@
  }
  
  - (void)renameWindowWithId:(int)windowId
@@ -228,7 +287,25 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
      }
      [gateway_ sendCommand:theCommand
             responseTarget:nil
-@@ -823,11 +875,11 @@
+@@ -1039,7 +1093,7 @@
+ 
+ - (void)sendCommandToSetHotkeys {
+     NSString *command = [NSString stringWithFormat:@"set -t $%d @hotkeys \"%@\"",
+-                         sessionId_, [self.hotkeysString stringByEscapingQuotes]];
++                         sessionId_, iTermTmuxEncoded(self.hotkeysString, iTermTmuxEncodingPrefixHotkeys)];
+     [gateway_ sendCommand:command
+            responseTarget:nil
+          responseSelector:nil
+@@ -1049,7 +1103,7 @@
+ 
+ - (void)sendCommandToSetTabColors {
+     NSString *command = [NSString stringWithFormat:@"set -t $%d @tab_colors \"%@\"",
+-                         sessionId_, [self.tabColorsString stringByEscapingQuotes]];
++                         sessionId_, iTermTmuxEncoded(self.tabColorsString, iTermTmuxEncodingPrefixTabColors)];
+     [gateway_ sendCommand:command
+            responseTarget:nil
+          responseSelector:nil
+@@ -1155,11 +1209,11 @@
  }
  
  - (void)linkWindowId:(int)windowId
@@ -244,7 +321,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
             responseTarget:nil
           responseSelector:nil];
  }
-@@ -847,18 +899,17 @@
+@@ -1179,18 +1233,17 @@
      return pos;
  }
  
@@ -268,7 +345,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
      [gateway_ sendCommand:killCommand responseTarget:nil responseSelector:nil];
      [self listSessions];
  }
-@@ -873,26 +924,25 @@
+@@ -1205,25 +1258,24 @@
      [self listSessions];
  }
  
@@ -286,14 +363,13 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
 -- (void)listWindowsInSession:(NSString *)sessionName
 -                      target:(id)target
 -                    selector:(SEL)selector
--                      object:(id)object
+-                      object:(id)object {
 +- (void)listWindowsInSessionNumber:(int)sessionNumber
 +                            target:(id)target
 +                          selector:(SEL)selector
-+                            object:(id)object
- {
-     if (detached_) {
-         // Shouldn't happen, but better safe than sorry.
++                            object:(id)object {
+     if (detached_ || !object) {
+         // This can happen if you're not attached to a session.
          return;
      }
 -    NSString *listWindowsCommand = [NSString stringWithFormat:@"list-windows -F %@ -t \"%@\"",
@@ -303,7 +379,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
      // Wait a few seconds. We always get a windows-close notification when the last window in
      // a window closes. To avoid spamming the command line with list-windows, we wait a bit to see
      // if there is an exit notification coming down the pipe.
-@@ -931,7 +981,7 @@
+@@ -1262,7 +1314,7 @@
      NSString *hidden = [[hiddenWindows_ allObjects] componentsJoinedByString:@","];
      NSString *command = [NSString stringWithFormat:
          @"set -t $%d @hidden \"%@\"",
@@ -312,7 +388,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
      [gateway_ sendCommand:command
             responseTarget:nil
           responseSelector:nil
-@@ -975,7 +1025,7 @@
+@@ -1306,7 +1358,7 @@
      NSString *enc = [maps componentsJoinedByString:@" "];
      DLog(@"Save window origins to %@ called from %@", enc, [NSThread callStackSymbols]);
      NSString *command = [NSString stringWithFormat:@"set -t $%d @origins \"%@\"",
@@ -321,7 +397,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
      if (!lastOrigins_ || ![command isEqualToString:lastOrigins_]) {
          [lastOrigins_ release];
          lastOrigins_ = [command copy];
-@@ -1032,7 +1082,7 @@
+@@ -1363,7 +1415,7 @@
      // Update affinities if any have changed.
      NSString *arg = [affinities componentsJoinedByString:@" "];
      NSString *command = [NSString stringWithFormat:@"set -t $%d @affinities \"%@\"",
@@ -330,7 +406,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
      if ([command isEqualToString:lastSaveAffinityCommand_]) {
          return;
      }
-@@ -1090,7 +1140,7 @@
+@@ -1421,7 +1473,7 @@
  {
      [listSessionsTimer_ invalidate];
      listSessionsTimer_ = nil;
@@ -339,7 +415,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
      [gateway_ sendCommand:listSessionsCommand
             responseTarget:self
           responseSelector:@selector(listSessionsResponse:)];
-@@ -1129,8 +1179,9 @@
+@@ -1471,8 +1523,9 @@
  
  #pragma mark - Private
  
@@ -350,7 +426,27 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
    [origins_ removeAllObjects];
    if ([result length] > 0) {
      NSArray *windows = [result componentsSeparatedByString:@" "];
-@@ -1177,8 +1228,9 @@
+@@ -1524,7 +1577,8 @@
+     return [parts componentsJoinedByString:@" "];
+ }
+ 
+-- (void)getHotkeysResponse:(NSString *)result {
++- (void)getHotkeysResponse:(NSString *)encodedResult {
++    NSString *result = iTermTmuxDecoded(encodedResult, iTermTmuxEncodingPrefixHotkeys);
+     [_hotkeys removeAllObjects];
+     if (result.length > 0) {
+         [_hotkeys removeAllObjects];
+@@ -1543,7 +1597,8 @@
+     }
+ }
+ 
+-- (void)getTabColorsResponse:(NSString *)result {
++- (void)getTabColorsResponse:(NSString *)encodedResult {
++    NSString *result = iTermTmuxDecoded(encodedResult, iTermTmuxEncodingPrefixTabColors);
+     [_tabColors removeAllObjects];
+     if (result.length > 0) {
+         [_tabColors removeAllObjects];
+@@ -1582,8 +1637,9 @@
      [target performSelector:selector withObject:doc withObject:object];
  }
  
@@ -361,7 +457,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
      [hiddenWindows_ removeAllObjects];
      if ([response length] > 0) {
          NSArray *windowIds = [response componentsSeparatedByString:@","];
-@@ -1190,7 +1242,7 @@
+@@ -1595,7 +1651,7 @@
  }
  
  - (void)getAffinitiesResponse:(NSString *)result {
@@ -370,7 +466,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
  }
  
  - (NSArray *)componentsOfAffinities:(NSString *)affinities {
-@@ -1259,9 +1311,25 @@
+@@ -1664,9 +1720,25 @@
  
  - (void)listSessionsResponse:(NSString *)result
  {
@@ -400,7 +496,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
  - (void)listedWindowsToOpenOne:(NSString *)response forWindowIdAndAffinities:(NSArray *)values {
 --- a/sources/TmuxDashboardController.m
 +++ b/sources/TmuxDashboardController.m
-@@ -40,7 +40,7 @@
+@@ -43,7 +43,7 @@
      if (self) {
          [self window];
  
@@ -409,7 +505,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
          [self reloadWindows];
          [[NSNotificationCenter defaultCenter] addObserver:self
                                                   selector:@selector(tmuxControllerDetached:)
-@@ -108,14 +108,14 @@
+@@ -111,14 +111,14 @@
  
  #pragma mark TmuxSessionsTableProtocol
  
@@ -428,7 +524,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
  }
  
  - (void)addSessionWithName:(NSString *)sessionName
-@@ -123,9 +123,9 @@
+@@ -126,9 +126,9 @@
      [[self tmuxController] addSessionWithName:sessionName];
  }
  
@@ -440,7 +536,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
  }
  
  - (void)detach
-@@ -133,44 +133,49 @@
+@@ -136,44 +136,49 @@
      [[self tmuxController] requestDetach];
  }
  
@@ -505,7 +601,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
          NSMutableArray *windows = [NSMutableArray array];
          for (NSArray *record in doc.records) {
              [windows addObject:[NSMutableArray arrayWithObjects:
-@@ -185,24 +190,22 @@
+@@ -188,24 +193,23 @@
  - (void)renameWindowWithId:(int)windowId toName:(NSString *)newName
  {
      [[self tmuxController] renameWindowWithId:windowId
@@ -523,19 +619,20 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
      [self reloadWindows];
  }
  
- - (void)addWindow
- {
+ - (void)addWindow {
 -    NSString *lastName = [[windowsTable_ names] lastObject];
 -    if (lastName) {
--        [[self tmuxController] newWindowInSession:[sessionsTable_ selectedSessionName]
--                              afterWindowWithName:lastName];
 +    NSNumber *sessionNumber = [sessionsTable_ selectedSessionNumber];
 +    if (sessionNumber) {
-+        [[self tmuxController] newWindowInSessionNumber:sessionNumber];
+         TmuxController *tmuxController = self.tmuxController;
+-        [tmuxController newWindowInSession:[sessionsTable_ selectedSessionName]
+-                          initialDirectory:[iTermInitialDirectory initialDirectoryFromProfile:tmuxController.profile
++        [tmuxController newWindowInSessionNumber:sessionNumber
++                                initialDirectory:[iTermInitialDirectory initialDirectoryFromProfile:tmuxController.profile
+                                                                                    objectType:iTermWindowObject]];
      }
  }
- 
-@@ -231,12 +234,12 @@
+@@ -235,12 +239,12 @@
  
  - (BOOL)haveSelectedSession
  {
@@ -550,7 +647,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
  }
  
  - (BOOL)haveOpenWindowWithId:(int)windowId
-@@ -249,21 +252,21 @@
+@@ -253,21 +257,21 @@
      [tab.activeSession reveal];
  }
  
@@ -576,7 +673,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
  }
  
  - (void)tmuxControllerWindowsDidChange:(NSNotification *)notification
-@@ -276,7 +279,7 @@
+@@ -280,7 +284,7 @@
  - (void)tmuxControllerAttachedSessionChanged:(NSNotification *)notification
  {
      if ([[self window] isVisible]) {
@@ -585,7 +682,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
          [windowsTable_ updateEnabledStateOfButtons];
      }
  }
-@@ -330,7 +333,7 @@
+@@ -334,7 +338,7 @@
  
  
  - (IBAction)connectionSelectionDidChange:(id)sender {
@@ -743,7 +840,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
  }
  
  #pragma mark NSTableViewDataSource
-@@ -141,14 +144,14 @@
+@@ -141,13 +144,13 @@
  - (void)tableViewSelectionDidChange:(NSNotification *)aNotification
  {
      [self updateEnabledStateOfButtons];
@@ -751,9 +848,8 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
 +    [delegate_ selectedSessionDidChange];
  }
  
--- (NSString *)selectedSessionName
-+- (NSNumber *)selectedSessionNumber
- {
+-- (NSString *)selectedSessionName {
++- (NSNumber *)selectedSessionNumber {
      int i = [tableView_ selectedRow];
      if (i >= 0 && i < model_.count) {
 -        return [model_ objectAtIndex:i];
@@ -761,7 +857,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
      } else {
          return nil;
      }
-@@ -160,14 +163,14 @@
+@@ -159,14 +162,14 @@
      dropOperation:(NSTableViewDropOperation)operation {
      NSPasteboard *pb = [info draggingPasteboard];
      NSArray* pair = [pb propertyListForType:kWindowPasteboardType];
@@ -780,7 +876,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
      }
      return YES;
  }
-@@ -200,7 +203,7 @@
+@@ -199,7 +202,7 @@
  {
      int n = 0;
      NSString *candidate = [self nameForNewSessionWithNumber:n];
@@ -789,7 +885,7 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
          n++;
          candidate = [self nameForNewSessionWithNumber:n];
      }
-@@ -214,7 +217,7 @@
+@@ -213,7 +216,7 @@
          [detachButton_ setEnabled:NO];
          [removeButton_ setEnabled:NO];
      } else {
@@ -820,14 +916,3 @@ server-controlled values in tmux integration mode", adapted to 3.0.15.
                               selectedItems,
                               nil]
                      forType:kWindowPasteboardType];
---- a/sources/PTYSession.m
-+++ b/sources/PTYSession.m
-@@ -3731,7 +3731,7 @@
-         [theGuid isEqualToString:_profile[KEY_GUID]]) {
-         Profile *profile = [[ProfileModel sessionsInstance] bookmarkWithGuid:theGuid];
-         [_tmuxController renameWindowWithId:_delegate.tmuxWindow
--                                  inSession:nil
-+                            inSessionNumber:nil
-                                      toName:profile[KEY_NAME]];
-         _tmuxTitleOutOfSync = NO;
-     }
