@@ -4,7 +4,7 @@
 #       source once patched: 3.2.9's own notifications already go through Notification Center, and patches
 #       0018 (scp) and 0019 (updater) remove the rest, each patch touching only the files its contract lists,
 #       while the callers and the stored names (GrowlTrigger, PTYSession, the "BM Growl" key) stay
-#       byte-identical; the patch set is exactly the shipping one (0001, 0006-0008, 0010-0025, 0027, 0028);
+#       byte-identical; the patch set is exactly the shipping one (0001, 0006-0008, 0010-0016, 0018-0025, 0027, 0028);
 #       no Mavergreen identity is a literal; the nib shim stands alone.
 set -eu
 # platform: modern macOS's en_US.UTF-8 sort ignores case and 10.9's sorts by byte; the file lists compare sorted
@@ -32,7 +32,6 @@ expect='0001-image-decoder-arc-bridges.patch
 0014-socket-address-includes-socket-h.patch
 0015-power-manager-ac-power-value.patch
 0016-no-touch-bar-on-mavericks.patch
-0017-cpu-profiler-dispatch-source-cancel.patch
 0018-scp-transfers-unavailable.patch
 0019-family-updater.patch
 0020-no-local-authentication-on-mavericks.patch
@@ -43,7 +42,7 @@ expect='0001-image-decoder-arc-bridges.patch
 0025-upload-cancel-sends-control-c.patch
 0027-python-runtime-unavailable.patch
 0028-hotkey-refused-not-fatal.patch'
-[ "$(cd "$REPO_ROOT/patches" && ls *.patch)" = "$expect" ] || fail "the patch set is not exactly 0001, 0006-0008, 0010-0025, 0027 and 0028"
+[ "$(cd "$REPO_ROOT/patches" && ls *.patch)" = "$expect" ] || fail "the patch set is not exactly 0001, 0006-0008, 0010-0016, 0018-0025, 0027 and 0028"
 
 touches() { # PATCH -- the files a patch writes, sorted, one per line
   sed -n 's|^+++ b/||p' "$REPO_ROOT/patches/$1" | sort | tr '\n' ' '
@@ -62,7 +61,6 @@ done <<'EOT'
 0014-socket-address-includes-socket-h.patch sources/iTermSocketAddress.h
 0015-power-manager-ac-power-value.patch sources/iTermPowerManager.m
 0016-no-touch-bar-on-mavericks.patch sources/PTYTextView.m sources/PseudoTerminal+Private.h sources/PseudoTerminal+TouchBar.h sources/PseudoTerminal+TouchBar.m sources/iTermApplicationDelegate.m
-0017-cpu-profiler-dispatch-source-cancel.patch sources/iTermCPUProfiler.m
 0018-scp-transfers-unavailable.patch sources/SCPFile.m sources/TransferrableFile.m
 0019-family-updater.patch sources/GeneralPreferencesViewController.m sources/iTermApplicationDelegate.m sources/iTermController.h sources/iTermController.m
 0020-no-local-authentication-on-mavericks.patch sources/iTermPasswordManagerWindowController.m
