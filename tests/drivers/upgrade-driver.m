@@ -1,6 +1,6 @@
 // spec: README.md "Going back to 3.0.15" -- a new version copies the settings before it migrates them. A copy
 //       that fails stops the app with nothing changed. Seeded with the settings 3.0.15
-//       saved (tests/fixtures/upgrade-3.0.15), the first launch of a new upstream copies the preferences and the
+//       saved (tests/fixtures/upgrade-3.0.15, beside the driver), the first launch of a new upstream copies the preferences and the
 //       support directory to Backups/<old version> before 3.2.9 migrates them (patch 0026), and the profiles, key
 //       mapping, hotkey window and arrangement survive the migration. A backup that cannot be written changes
 //       nothing; one already made, or the same upstream, makes none.
@@ -18,7 +18,8 @@ static NSString *const kDomain = @"dev.mavergreen.iterm2.driver.upgrade";
 typedef BOOL (*BackupFn)(id, SEL, NSString *, NSString *, NSString *, NSString **, NSError **);
 
 static NSString *Fixture(NSString *name) {
-    return [@ITERM_DRIVER_UPGRADE_FIXTURE stringByAppendingPathComponent:name];
+    NSString *here = [[[NSBundle mainBundle] executablePath] stringByDeletingLastPathComponent];
+    return [[here stringByAppendingPathComponent:@"upgrade-3.0.15"] stringByAppendingPathComponent:name];
 }
 
 static void Seed(NSString *dir, NSString *version) {

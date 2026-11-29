@@ -31,8 +31,10 @@ if(TARGET driver-support-migration)
 endif()
 # spec: README.md "Going back to 3.0.15" -- the upgrade drivers save and read settings in preferences domains and support
 #       directories of their own, never the app's
+# spec: BUILD.md "Acceptance on 10.9" -- driver-upgrade reads 3.0.15's settings from beside itself, here and in
+#       the 10.9 guest's pack (build/pack-drivers.sh), which has no source checkout
 if(TARGET driver-upgrade)
-  target_compile_definitions(driver-upgrade PRIVATE "ITERM_DRIVER_UPGRADE_FIXTURE=\"${PROJECT_SOURCE_DIR}/tests/fixtures/upgrade-3.0.15\"")
+  file(COPY "${PROJECT_SOURCE_DIR}/tests/fixtures/upgrade-3.0.15" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
 endif()
 foreach(d upgrade-fixture upgrade)
   if(TARGET driver-${d})
