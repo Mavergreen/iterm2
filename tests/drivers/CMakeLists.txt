@@ -29,7 +29,7 @@ if(TARGET driver-support-migration)
   target_link_options(driver-support-migration PRIVATE
     "SHELL:-Wl,-sectcreate,__TEXT,__info_plist,${CMAKE_CURRENT_SOURCE_DIR}/support-migration-Info.plist")
 endif()
-# spec: README.md "Going back to 3.0.15" -- the upgrade drivers save and read settings in preferences domains and support
+# spec: BUILD.md "Updates" -- the upgrade drivers save and read settings in preferences domains and support
 #       directories of their own, never the app's
 # spec: BUILD.md "Acceptance on 10.9" -- driver-upgrade reads 3.0.15's settings from beside itself, here and in
 #       the 10.9 guest's pack (build/pack-drivers.sh), which has no source checkout

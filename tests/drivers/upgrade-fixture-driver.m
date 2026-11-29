@@ -1,4 +1,4 @@
-// spec: README.md "Going back to 3.0.15" -- an upgrade is tested with settings the shipping baseline made. This driver, on the
+// spec: BUILD.md "Updates" -- an upgrade is tested with settings the shipping baseline made. This driver, on the
 //       3.0.15 table only, saves them through 3.0.15's own code into its own preferences domain and support
 //       directory: two profiles (one with a key mapping, bound to the dedicated hotkey window of the single
 //       hotkey 3.0.15 has), the hotkey itself, a window arrangement named upgrade-fixture, and version.txt. With
