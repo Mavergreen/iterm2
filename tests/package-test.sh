@@ -4,7 +4,8 @@
 #       dev.mavergreen.iterm2, installing the app at /Applications/Mavericks iTerm2.app, the family
 #       updater and its agent, and a tree that holds only the manifest; it refuses an app that is not
 #       this product's, is another version, or lacks the post-update helper; and what it makes passes
-#       shipyard's artifact conformance. With a native build, the real app and updater are packaged too.
+#       shipyard's artifact conformance. The standalone archive, iterm2-V-macos-x86_64.tar.gz, holds the app
+#       alone, with no updater or installer, and the pkg is derived from it (archive-first). With a native build, the real app and updater are packaged too.
 set -eu
 REPO_ROOT=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 . "$REPO_ROOT/build/msc.sh"
@@ -62,7 +63,19 @@ refused "is not the $upd_id updater" --app "$T/f/app/iTerm2.app" --updater-app "
 
 if package --app "$T/f/app/iTerm2.app" --updater-app "$T/f/upd/iterm2-updater.app" --version "$V" --out "$T/dist"; then
   [ -f "$T/dist/iterm2-$V.pkg" ] || fail "no $T/dist/iterm2-$V.pkg"
+  # spec: BUILD.md "Package" -- the standalone archive comes first and the pkg is derived from it
+  a="$T/dist/iterm2-$V-macos-x86_64.tar.gz"
+  if [ -f "$a" ]; then
+    sh "$SHIPYARD_SCRIPTS/check-standalone-archive.sh" --repo "$REPO_ROOT" "$a" > "$T/standalone" 2>&1 \
+      || { cat "$T/standalone" >&2; fail "the standalone archive does not pass its check"; }
+    tar -tzf "$a" | grep -q "^iterm2-$V/$name/Contents/MacOS/restart-for-update$" \
+      || fail "the archive holds no iterm2-$V/$name"
+    ! tar -tzf "$a" | grep -q 'updater' || fail "the archive holds an updater"
+  else
+    fail "no standalone archive $a"
+  fi
   conforms "$T/dist" "$V"
+  grep -q '^standalone-flow .* archive-first$' "$T/facts" || fail "the archive is not archive-first: $(grep '^standalone-flow' "$T/facts")"
   grep -q "^installs .* Applications/Mavericks%20iTerm2.app/Contents/MacOS/restart-for-update$" "$T/facts" \
     || fail "the app is not at /Applications/$name"
   grep -q '^installs .* usr/local/mavergreen/iterm2/mavergreen.plist$' "$T/facts" || fail "no manifest in the tree"

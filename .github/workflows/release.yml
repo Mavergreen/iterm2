@@ -223,6 +223,7 @@ jobs:
           name: mavergreen-iterm2
           path: |
             ${{ runner.temp }}/dist/*.pkg
+            ${{ runner.temp }}/dist/*.tar.gz
             ${{ runner.temp }}/dist/RELEASE_NOTES.md
             ${{ runner.temp }}/dist/*.xml
       - name: Packaging must not have written into the source tree
