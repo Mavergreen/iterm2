@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- reads the native build's drivers with clang22's llvm-otool
+# platform: host-agnostic
 # spec: BUILD.md "Acceptance on 10.9" -- the packed drivers run in the 10.9 guest, where the build directory
 #       does not exist, so every @rpath library a driver loads resolves inside the pack, beside it
 set -eu

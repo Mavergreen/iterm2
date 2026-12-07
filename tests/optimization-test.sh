@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- reads the native build's compile commands, which only a Mac's build writes
+# platform: host-agnostic
 # spec: BUILD.md "Targets" -- everything this product compiles carries an optimization level (clang's own
 #       default is -O0); the one exception is the updater's main, which shipyard's mavericks_add_updater_app
 #       compiles, and which is shipyard's to set

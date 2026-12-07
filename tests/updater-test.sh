@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- reads the native build's bundles with clang22's llvm-otool and the system's plutil
+# platform: host-agnostic
 # spec: BUILD.md "Updates" -- the family updater is built beside the app, with the identity shipyard's
 #       registry derives for iterm2, upstream's icon, and nothing of the app linked into it; the app's
 #       nib finds the icon it names as AppIcon.
@@ -12,7 +12,8 @@ B=${ITERM_BUILD_DIR:-${MAVERICKS_BUILD_ROOT:-${TMPDIR:-/tmp}/mm-build}/$(basenam
 APP=$B/iTerm2.app
 UPD=$B/iterm2-updater.app
 [ -d "$APP" ] || { echo "updater-test: no native build at $B; skipping"; exit 77; }
-key() { plutil -extract "$2" xml1 -o - "$1/Contents/Info.plist" 2>/dev/null | sed -n 's|.*<string>\(.*\)</string>.*|\1|p'; }
+SD=$(sh "$SHIPYARD_SCRIPTS/fetch_stevedore.sh") || { echo "updater-test: the pinned stevedore did not fetch" >&2; exit 1; }
+key() { "$SD" plist get "$1/Contents/Info.plist" "$2" 2>/dev/null; }
 reg() { sh "$SHIPYARD_SCRIPTS/product-name.sh" "$1" iterm2; }
 
 [ -d "$UPD" ] || fail "no updater at $UPD"
