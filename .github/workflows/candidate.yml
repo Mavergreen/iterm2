@@ -38,12 +38,22 @@ jobs:
 
   build:
     needs: [gate]
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0, persist-credentials: false }
+      - name: Read the clang22 and Recaulk pins
+        id: pins
+        run: |
+          set -eu
+          echo "clang22=$(tr -d '[:space:]' < components/clang22/version)" >> "$GITHUB_OUTPUT"
+          echo "recaulk=$(tr -d '[:space:]' < components/recaulk/version)" >> "$GITHUB_OUTPUT"
+      # spec: release.yml build -- the same Linux cross build; a candidate commits its own exports
+      #       (candidates/<version>/exports, regenerated on a Mac: candidates/README.md)
       - uses: Mavergreen/shipyard/.github/actions/install@v1
+        with:
+          products: clang22@${{ steps.pins.outputs.clang22 }} recaulk@${{ steps.pins.outputs.recaulk }}
       - name: Which candidate this branch carries, and where the build goes
         run: |
           set -eu
@@ -57,19 +67,6 @@ jobs:
           sh "$SHIPYARD_SCRIPTS/release-version.sh" --product iterm2 --mode auto > VERSION
       - name: Record the pre-build tree
         run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh" --record
-      - name: Install the pinned Longboat and its 10.9 SDK, then the pinned clang22-cross and Recaulk
-        run: |
-          set -eu
-          d="$RUNNER_TEMP/pinned"
-          pin() { tr -d '[:space:]' < "components/$1/version"; }
-          inst() { sudo installer -pkg "$1" -target / || { sudo tail -80 /var/log/install.log; exit 1; }; }
-          lb="$(pin longboat)"
-          inst "$(sh "$SHIPYARD_SCRIPTS/fetch-release-pkg.sh" longboat "$lb" "longboat-$lb.pkg" "$d")"
-          sudo /usr/local/mavergreen/longboat/bin/longboat sdk install 10.9
-          cl="$(pin clang22)"
-          inst "$(sh "$SHIPYARD_SCRIPTS/fetch-release-pkg.sh" clang-22 "$cl" "mavericks-clang-22-cross-$cl.pkg" "$d")"
-          rc="$(pin recaulk)"
-          inst "$(sh "$SHIPYARD_SCRIPTS/fetch-release-pkg.sh" recaulk "$rc" "recaulk-$rc.pkg" "$d")"
       - name: Prepare the candidate's verified inputs (its own pins and patches)
         run: sh build/candidate.sh "$U" "$RUNNER_TEMP/inputs"
       - name: Cross-build the candidate and its updater for x86_64 10.9, with the build's evidence

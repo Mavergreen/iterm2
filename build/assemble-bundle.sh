@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- edits Info.plist with plutil (on 10.9 too).
+# platform: host-agnostic
 #   usage: assemble-bundle.sh [--candidate CVERSION] OUT_APP SOURCE_DIR COMPILED_DIR APP_EXE IMAGE_DECODER COLORPICKER_FRAMEWORK VERSION RESTART_HELPER RESOURCES_DIR [STAND_INS]
 #          Assembles iTerm2.app at OUT_APP (which must not exist) from explicit inputs only:
 #            - APP_EXE as Contents/MacOS/iTerm2, RESTART_HELPER as Contents/MacOS/restart-for-update (the
@@ -74,23 +74,27 @@ chmod -R u+w,go-w "$A"
 find "$A/Resources" -type f ! -name image_decoder -exec chmod 644 {} +
 
 plist="$A/Info.plist"
-plutil -convert xml1 -o "$plist" "$SRC/plists/iTerm2.plist"
+# spec: BUILD.md "Resources and the bundle" -- Info.plist is edited with shipyard's pinned stevedore, whose
+#       xml1 writes what 10.9's plutil writes, so the bundle is the same on every build host
+SD=$(sh "$SHIPYARD_SCRIPTS/fetch_stevedore.sh") || die "the pinned stevedore did not fetch"
+"$SD" plist xml1 "$SRC/plists/iTerm2.plist" > "$plist" || die "upstream's plists/iTerm2.plist did not read"
 # spec: BUILD.md "Resources and the bundle" -- no SU* (Sparkle) key, whichever ones the upstream sets
-# platform: plutil's xml1 indents a top-level key with one tab
-for k in $(sed -n 's:^	<key>\(SU[A-Za-z]*\)</key>$:\1:p' "$plist"); do plutil -remove "$k" "$plist"; done
+"$SD" plist keys "$plist" > "$tmp/keys" || die "Info.plist's keys did not list"
+for k in $(grep -E '^SU[A-Za-z]*$' "$tmp/keys"); do "$SD" plist remove "$plist" "$k" || die "$k did not remove"; done
 if [ -n "$CANDIDATE" ]; then
   id=dev.mavergreen.iterm2.candidate; name="Mavericks iTerm2 Candidate"; short=$CANDIDATE; key=0
 else
   id=dev.mavergreen.iterm2.app; name="Mavericks iTerm2"; short=$VERSION
 fi
-plutil -replace CFBundleIdentifier -string "$id" "$plist"
-plutil -replace CFBundleName -string "$name" "$plist"
-plutil -replace CFBundleDisplayName -string "$name" "$plist"
-plutil -replace CFBundleExecutable -string iTerm2 "$plist"
-plutil -replace CFBundleShortVersionString -string "$short" "$plist"
-plutil -replace CFBundleVersion -string "$key" "$plist"
-plutil -replace CFBundleGetInfoString -string "$name $short" "$plist"
-plutil -replace LSMinimumSystemVersion -string 10.9 "$plist"
+set_string() { "$SD" plist set "$plist" "$1" string "$2" || die "Info.plist's $1 did not set"; }
+set_string CFBundleIdentifier "$id"
+set_string CFBundleName "$name"
+set_string CFBundleDisplayName "$name"
+set_string CFBundleExecutable iTerm2
+set_string CFBundleShortVersionString "$short"
+set_string CFBundleVersion "$key"
+set_string CFBundleGetInfoString "$name $short"
+set_string LSMinimumSystemVersion 10.9
 printf 'APPLITRM' > "$A/PkgInfo"
 
 sh "$REPO_ROOT/build/check-bundle.sh" ${CANDIDATE:+--candidate} "$tmp/iTerm2.app" "$SRC" "$RES" >&2 || die "the assembled bundle failed check-bundle.sh"

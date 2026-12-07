@@ -14,6 +14,10 @@ Milestone C).
   what and why, applied with no fuzz). Shipping patches that apply unchanged are copied here; a patch is
   never shared by path, so the two lines can diverge. A research-only patch never lives here.
 - `census-settings`: one block per target for `build/census.sh` (see `BUILD.md` "Census").
+- `exports/`: the committed Xcode exports (`iTerm2.sources.cmake`, `ColorPicker.sources.cmake`) the
+  build reads instead of running the exporter, which builds only on macOS. Make them on a Mac by
+  configuring the candidate once with `-DMAVERICKS_REGENERATE_XCODE_EXPORT=ON`; shipyard refuses them
+  once the candidate's project or the exporter pin changes.
 
 Prepare a candidate's inputs with its pins and its patches together:
 

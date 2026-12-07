@@ -41,6 +41,9 @@ mavericks_export_xcode_sources(ITERM_SOURCES_FILE
   PROJECT "${ITERM_SOURCE_DIR}/iTerm2.xcodeproj"
   TARGETS ${_iterm_export_targets}
   PREFIXES ${_iterm_export_prefixes}
+  # spec: BUILD.md "Inputs" -- the export is committed beside the pins, so no host needs the exporter; a
+  #       Mac regenerates it with -DMAVERICKS_REGENERATE_XCODE_EXPORT=ON (the release's export-check job)
+  COMMITTED "${ITERM_EXPORTS_DIR}/iTerm2.sources.cmake"
   HOST_COMPILER "${ITERM_CLANG22_COMPILER}"
   OUTPUT_DIR "${CMAKE_BINARY_DIR}/xcode-inputs")
 
@@ -50,6 +53,7 @@ mavericks_export_xcode_sources(ITERM_COLORPICKER_SOURCES_FILE
   PROJECT "${ITERM_SOURCE_DIR}/ColorPicker/ColorPicker.xcodeproj"
   TARGETS ColorPicker
   PREFIXES COLORPICKER
+  COMMITTED "${ITERM_EXPORTS_DIR}/ColorPicker.sources.cmake"
   HOST_COMPILER "${ITERM_CLANG22_COMPILER}"
   OUTPUT_DIR "${CMAKE_BINARY_DIR}/xcode-inputs")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ITermColorPicker.cmake")
@@ -116,7 +120,6 @@ iterm_add_bundle(
   UPSTREAM_VERSION "${ITERM_UPSTREAM_VERSION}"
   VERSION "${ITERM_PRODUCT_VERSION}"
   CANDIDATE_VERSION "${ITERM_CANDIDATE_VERSION}"
-  HOST_COMPILER "${ITERM_CLANG22_COMPILER}"
   OUTPUT_DIR "${CMAKE_BINARY_DIR}/resource-inputs")
 # spec: BUILD.md "Updates" -- the family updater, with upstream's icon (maintainer, 2026-11-08): its prebuilt
 #       AppIcon.icns, which iterm_add_bundle has just extracted (INGREDIENTS.md "Deviations"); it restarts a

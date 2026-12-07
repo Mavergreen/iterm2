@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- runs prepare-inputs.sh, which reads installed product manifests with plutil.
+# platform: host-agnostic
 #   usage: candidate.sh VERSION OUTPUT_ROOT
 #          Prepares the tracked candidate upstream candidates/VERSION: its pins and its patches, always
 #          together, through prepare-inputs.sh. The shipping pins and patches are never read for them.

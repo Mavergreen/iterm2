@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- reads the host with sw_vers and runs shipyard's Mach-O compat guard.
+# platform: host-agnostic
 #   usage: record-build.sh BUILD_DIR EVIDENCE_DIR [TARGET [OUTPUT]]
 #          record-build.sh --absent EVIDENCE_DIR REASON
 #          Builds TARGET (default iTerm2-app) in the configured BUILD_DIR, keeping the whole log in
@@ -62,8 +62,10 @@ compiler=$(sed -n 's/^set(CMAKE_C_COMPILER "\(.*\)")$/\1/p' "$B"/CMakeFiles/*/CM
 
 compiler_version=$("${compiler:-/nonexistent/cc}" --version 2>/dev/null | head -1)
 shipyard_modules=$(dirname "$SHIPYARD_SCRIPTS")
-shipyard_version=$(plutil -extract version xml1 -o - "$shipyard_modules/../../../mavergreen.plist" 2>/dev/null \
-  | sed -n 's:.*<string>\(.*\)</string>.*:\1:p')
+SD=$(sh "$SHIPYARD_SCRIPTS/fetch_stevedore.sh") || SD=/nonexistent/stevedore
+shipyard_version=$("$SD" plist get "$shipyard_modules/../../../mavergreen.plist" version 2>/dev/null)
+# platform: guarded macOS-only call -- sw_vers exists only on macOS; elsewhere the host is uname's system and release
+host_os=$(sw_vers -productVersion 2>/dev/null || echo "$(uname -s) $(uname -r)")
 j() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
 # spec: BUILD.md "Build evidence" -- the inventory is of this build's output: one left by an earlier run is removed first
 rm -rf "$B/$OUTPUT"
@@ -145,7 +147,7 @@ cat > "$E/findings.json" <<EOF
   "build_exit": $build_exit,
   "reasons": "$(j "$reasons")",
   "started": "$started",
-  "host": {"os": "$(j "$(sw_vers -productVersion 2>/dev/null)")", "arch": "$(j "$(uname -m)")", "name": "$(j "$(uname -n)")"},
+  "host": {"os": "$(j "$host_os")", "arch": "$(j "$(uname -m)")", "name": "$(j "$(uname -n)")"},
   "mode": "$(j "$(cache ITERM_MODE)")",
   "compiler": "$(j "$compiler")",
   "compiler_version": "$(j "$compiler_version")",

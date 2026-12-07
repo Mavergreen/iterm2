@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- reads Info.plist with plutil and load commands with otool.
+# platform: host-agnostic
 #   usage: check-bundle.sh [--candidate] APP SOURCE_DIR RESOURCES_DIR
 #          --candidate checks the candidate identity (assemble-bundle.sh --candidate) instead of the shipping one.
 #          Refuses (exit 1, naming each problem) an assembled iTerm2 bundle that is not exactly what the
@@ -72,7 +72,8 @@ cmp -s "$SRC/OtherResources/image_decoder.sb" "$C/Resources/image_decoder.sb" ||
 [ -s "$C/Resources/iTerm2.icns" ] || bad "no Resources/iTerm2.icns"
 [ "$(cat "$C/PkgInfo" 2>/dev/null)" = APPLITRM ] || bad "PkgInfo is not APPLITRM"
 
-p() { plutil -extract "$1" xml1 -o - "$C/Info.plist" 2>/dev/null | sed -n 's:.*<string>\(.*\)</string>.*:\1:p'; }
+SD=$(sh "$SHIPYARD_SCRIPTS/fetch_stevedore.sh") || { echo "check-bundle: the pinned stevedore did not fetch" >&2; exit 1; }
+p() { "$SD" plist get "$C/Info.plist" "$1" 2>/dev/null; }
 if [ "$CANDIDATE" = yes ]; then want_id=dev.mavergreen.iterm2.candidate; want_name="Mavericks iTerm2 Candidate"
 else want_id=dev.mavergreen.iterm2.app; want_name="Mavericks iTerm2"; fi
 [ "$(p CFBundleIdentifier)" = "$want_id" ] || bad "CFBundleIdentifier is '$(p CFBundleIdentifier)'"
@@ -91,7 +92,9 @@ fi
 [ "$(p NSMainNibFile)" = MainMenu ] && [ "$(p NSPrincipalClass)" = iTermApplication ] \
   && [ "$(p OSAScriptingDefinition)" = iTerm2.sdef ] && [ "$(p CFBundleIconFile)" = iTerm2.icns ] \
   || bad "Info.plist lost an upstream field (NSMainNibFile, NSPrincipalClass, OSAScriptingDefinition, CFBundleIconFile)"
-plutil -convert xml1 -o - "$C/Info.plist" 2>/dev/null | grep -q '<key>SU' && bad "Info.plist has an SU* (Sparkle) key"
+if ! "$SD" plist keys "$C/Info.plist" > "$APP.keys.$$" 2>/dev/null; then bad "Info.plist's keys could not be read"
+elif grep -q '^SU' "$APP.keys.$$"; then bad "Info.plist has an SU* (Sparkle) key"; fi
+rm -f "$APP.keys.$$"
 
 dropped=$(cd "$APP" && find . | grep -iE 'growl|sparkle|nmssh|libssh2|dsa_pub|\.xib$|\.xcassets' || :)
 [ -z "$dropped" ] || bad "a dropped or source-only file is in the bundle: $(echo $dropped)"

@@ -36,6 +36,10 @@ foreach(_iterm_v ITERM_SOURCE_DIR ITERM_RESOURCES_ZIP ITERM_RECAULK_RECIPES ITER
     message(FATAL_ERROR "${ITERM_INPUTS_FILE} gives ${_iterm_v} no existing absolute path: prepare the inputs again.")
   endif()
 endforeach()
+# spec: BUILD.md "Inputs" -- the committed Xcode exports' directory; regenerating on a Mac creates it
+if(NOT DEFINED ITERM_EXPORTS_DIR OR NOT IS_ABSOLUTE "${ITERM_EXPORTS_DIR}")
+  message(FATAL_ERROR "${ITERM_INPUTS_FILE} gives ITERM_EXPORTS_DIR no absolute path: prepare the inputs again.")
+endif()
 # spec: BUILD.md "Identity and coexistence" -- empty for the shipping pins, else the candidate's upstream version
 if(NOT DEFINED ITERM_CANDIDATE)
   set(ITERM_CANDIDATE "")

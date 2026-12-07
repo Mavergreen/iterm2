@@ -1,7 +1,7 @@
 # ITermResources.cmake -- extracts the release's compiled resources and assembles iTerm2.app.
 #
 # iterm_add_bundle(SOURCE_DIR <abs> RESOURCES_DIR <abs> ZIP <abs> ZIP_SHA256 <hex> UPSTREAM_VERSION <v> VERSION <v>-mavericks.N
-#                  [CANDIDATE_VERSION <v>-candidate.<commit>] HOST_COMPILER <abs clang22> OUTPUT_DIR <abs>)
+#                  [CANDIDATE_VERSION <v>-candidate.<commit>] OUTPUT_DIR <abs>)
 #   With CANDIDATE_VERSION, the bundle takes the candidate identity (assemble-bundle.sh --candidate).
 #   At configure time, shipyard's mavericks_extract_resource_members stages exactly RESOURCES_DIR/compiled.tsv's
 #   members of the pinned release ZIP (the nibs and the compiled Core Data model), checking the
@@ -16,7 +16,7 @@
 include(MavericksResourceInputs)
 
 function(iterm_add_bundle)
-  cmake_parse_arguments(A "" "SOURCE_DIR;RESOURCES_DIR;ZIP;ZIP_SHA256;UPSTREAM_VERSION;VERSION;CANDIDATE_VERSION;HOST_COMPILER;OUTPUT_DIR" "" ${ARGN})
+  cmake_parse_arguments(A "" "SOURCE_DIR;RESOURCES_DIR;ZIP;ZIP_SHA256;UPSTREAM_VERSION;VERSION;CANDIDATE_VERSION;OUTPUT_DIR" "" ${ARGN})
   if(A_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "iterm_add_bundle: unexpected arguments: ${A_UNPARSED_ARGUMENTS}")
   endif()
@@ -28,7 +28,6 @@ function(iterm_add_bundle)
     MEMBER_PREFIX "iTerm.app/Contents/Resources/"
     VERSION_MEMBER "iTerm.app/Contents/Info.plist"
     EXPECT_VERSION "${A_UPSTREAM_VERSION}"
-    HOST_COMPILER "${A_HOST_COMPILER}"
     OUTPUT_DIR "${A_OUTPUT_DIR}")
   # The caller's updater takes the app icon from here (INGREDIENTS.md "Deviations").
   set(ITERM_COMPILED_RESOURCES_DIR "${compiled}" PARENT_SCOPE)

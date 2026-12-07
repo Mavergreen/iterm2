@@ -1,6 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- reads installed Mavergreen product manifests with plutil, and the product
-#           builds only for macOS (natively on 10.9, or cross on a modern Mac).
+# platform: host-agnostic
 #   usage: prepare-inputs.sh OUTPUT_ROOT
 #          Prepares every input the CMake build reads, from this checkout's pins, and writes
 #          OUTPUT_ROOT/inputs.cmake and OUTPUT_ROOT/inputs.json only when all of them verify:
@@ -10,7 +9,7 @@
 #              the source cache (shipyard_fetch_verified);
 #            - UPSTREAM_VERSION agrees with the source REF (v<version>) and the resource VERSION;
 #            - shipyard's released modules this build consumes are installed beside its scripts;
-#            - the clang22 for this host's mode (clang22 native, clang22-cross on a modern Mac) and
+#            - the clang22 for this host (clang22 on 10.9 and Linux, clang22-cross on a modern Mac) and
 #              Recaulk are installed at exactly components/clang22/version and components/recaulk/version,
 #              read from <MAVERGREEN_ROOT>/usr/local/mavergreen/<short>/mavergreen.plist.
 #          A pin file is data: each value must match its own pattern, and none is evaluated. Any failure
@@ -104,6 +103,9 @@ if [ "$PINS_DIR" = "$REPO_ROOT" ]; then targets=$REPO_ROOT/cmake/targets/$upstre
 #       pins, candidates/<version>/resources for a candidate, and never one borrowed for the other
 if [ "$PINS_DIR" = "$REPO_ROOT" ]; then candidate=; else candidate=$upstream; fi
 if [ "$PINS_DIR" = "$REPO_ROOT" ]; then resources_dir=$REPO_ROOT/resources; else resources_dir=$PINS_DIR/resources; fi
+# spec: BUILD.md "Inputs" -- and its committed Xcode exports: cmake/exports/<upstream> for the shipping pins,
+#       candidates/<version>/exports for a candidate; shipyard refuses one that is not this project's
+if [ "$PINS_DIR" = "$REPO_ROOT" ]; then exports_dir=$REPO_ROOT/cmake/exports/$upstream; else exports_dir=$PINS_DIR/exports; fi
 [ -f "$resources_dir/compiled.tsv" ] && [ -f "$resources_dir/app-resources.tsv" ] \
   || die "no resources manifests for upstream $upstream in $resources_dir"
 [ "$res_version" = "$upstream" ] || die "components/iterm2-resources/version VERSION $res_version is not $upstream (UPSTREAM_VERSION)"
@@ -117,14 +119,17 @@ done
 installed() {
   _m="$ROOT/usr/local/mavergreen/$1/mavergreen.plist"
   [ -f "$_m" ] || die "$1 is pinned at $2 but not installed (no $_m)"
-  _iv=$(plutil -extract version xml1 -o - "$_m" 2>/dev/null | sed -n 's:.*<string>\(.*\)</string>.*:\1:p')
+  _iv=$("$SD" plist get "$_m" version 2>/dev/null)
   [ "$_iv" = "$2" ] || die "$1 is pinned at $2 but ${_iv:-an unreadable version} is installed ($_m)"
 }
+SD=$(sh "$SHIPYARD_SCRIPTS/fetch_stevedore.sh") || die "the pinned stevedore did not fetch"
 mode=$(sh "$SHIPYARD_SCRIPTS/mavericks_mode.sh")
-case "$mode" in
-  mavericks) clang_short=clang22 ;;
-  modern) clang_short=clang22-cross ;;
-  *) die "mavericks_mode.sh answered '$mode'" ;;
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Linux build" -- install@v1 lays clang22's Linux build at the pkg's own
+#       prefix, so Linux, like 10.9, compiles with clang22; only a modern Mac uses clang22-cross
+case "$mode:$(uname -s)" in
+  mavericks:Darwin|modern:Linux) clang_short=clang22 ;;
+  modern:Darwin) clang_short=clang22-cross ;;
+  *) die "mavericks_mode.sh answered '$mode' on $(uname -s)" ;;
 esac
 installed "$clang_short" "$clang_pin"
 compiler="$ROOT/usr/local/mavergreen/$clang_short/bin/clang"
@@ -149,7 +154,7 @@ zip_name="iTerm2-resources-$res_version-$res_sha.zip"
 shipyard_fetch_verified "$res_url" "$res_sha" "$CACHE" "$zip_name" || die "the resource ZIP did not fetch and verify"
 zip="$CACHE/$zip_name"
 
-for p in "$OUT" "$zip" "$recipes" "$compiler" "$deps" "$PINS_DIR" "$PATCHES_DIR" "$targets" "$resources_dir"; do
+for p in "$OUT" "$zip" "$recipes" "$compiler" "$deps" "$PINS_DIR" "$PATCHES_DIR" "$targets" "$resources_dir" "$exports_dir"; do
   case "$p" in *']==]'*|*'
 '*) die "a path cannot be written into inputs.cmake: $p" ;; esac
 done
@@ -172,6 +177,7 @@ done
   echo "set(ITERM_MODE [==[$mode]==])"
   echo "set(ITERM_TARGETS_FILE [==[$targets]==])"
   echo "set(ITERM_RESOURCES_DIR [==[$resources_dir]==])"
+  echo "set(ITERM_EXPORTS_DIR [==[$exports_dir]==])"
   echo "set(ITERM_PATCHES_DIR [==[$PATCHES_DIR]==])"
   # spec: BUILD.md "Identity and coexistence" -- a candidate's inputs name it, so its build takes the candidate identity
   echo "set(ITERM_CANDIDATE [==[$candidate]==])"
@@ -190,6 +196,7 @@ cat > "$OUT/inputs.json.tmp" <<EOF
   "patches_dir": "$(j "$PATCHES_DIR")",
   "targets_file": "$(j "$targets")",
   "resources_dir": "$(j "$resources_dir")",
+  "exports_dir": "$(j "$exports_dir")",
   "patches": [$patches_json]
 }
 EOF
