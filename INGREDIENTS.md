@@ -38,6 +38,10 @@ This repository builds iTerm2 3.2.9 for Mac OS X 10.9 (x86_64), natively on 10.9
 - clang22: components/clang22/version
 - recaulk: components/recaulk/version
 
+## Trust
+
+- trust: deviates: OS verifier only, no ca-certs bundle half (QUEUE NEW)
+
 ## Conformance deviations
 
 - macos-runner:release.yml:build: configure runs shipyard's mavericks_export_xcode_sources (reading the Xcode projects) and mavericks_extract_resource_members (taking the compiled nibs, model and icon from upstream's release), whose host tools build only on macOS; Info.plist is also edited with plutil, which stevedore's plist editing replaces once it can remove a key. clang22's Linux archive and fetch_sdk.sh already cross-build a Cocoa program on Linux. Exit: shipyard's queue item 175 (those host tools' outputs available to a Linux build), then the build runs on Linux.
