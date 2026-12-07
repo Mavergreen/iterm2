@@ -113,7 +113,7 @@ jobs:
           echo "recaulk=$(tr -d '[:space:]' < components/recaulk/version)" >> "$GITHUB_OUTPUT"
       # spec: shipyard .github/actions/install/action.yml `products` -- clang22's Linux build and Recaulk's
       #       recipes at /usr/local/mavergreen, as their pkgs lay them on a Mac
-      - uses: Mavergreen/shipyard/.github/actions/install@v1
+      - uses: Mavergreen/shipyard/.github/actions/install@portable-resource-inputs
         with:
           products: clang22@${{ steps.pins.outputs.clang22 }} recaulk@${{ steps.pins.outputs.recaulk }}
       - name: Build out of tree, at the version the ver job resolved
