@@ -15,7 +15,7 @@ on:
         type: boolean
         default: false
       reconcile:
-        description: "Set by the nightly reconcile backstop"
+        description: "Set by the nightly reconcile backstop; decided like a push (release-decision.sh)"
         type: boolean
         default: false
       export_check:
@@ -46,31 +46,16 @@ jobs:
       - id: ver
         env:
           LOCAL_RELEASE: ${{ inputs.local_release }}
-          RECONCILE: ${{ inputs.reconcile }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          effective_local_release="$LOCAL_RELEASE"
-          [ "$RECONCILE" = true ] && effective_local_release=true
-          mode="$(LOCAL_RELEASE="$effective_local_release" sh "$SHIPYARD_SCRIPTS/release-mode.sh")"
-          # spec: shipyard SKILL.md "Versioning" -- the declared scheme (INGREDIENTS.md: port) derives the tag
-          full="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product iterm2 --mode "$mode")"
-          # spec: shipyard SKILL.md "Versioning" -- port publishes a new upstream (its tag does not exist yet)
-          #       and every repackage (local); a push that only rebuilds the shipped N does not
-          rel=no
-          if [ "$mode" = local ] || ! git rev-parse -q --verify "refs/tags/$full" >/dev/null; then rel=yes; fi
-          [ "$GITHUB_REF_NAME" = main ] || rel=no
-          # spec: shipyard SKILL.md "A release is a declared state, not an event" -- a reconcile
-          #       dispatch publishes only while no release carries this tree's state
-          if [ "$rel" = yes ] && [ "$RECONCILE" = true ]; then
-            digest="$(sh "$SHIPYARD_SCRIPTS/release-state.sh")"
-            answer="$(sh "$SHIPYARD_SCRIPTS/release-needed.sh" --digest "$digest" --version "$full")"
-            echo "reconcile: release-needed.sh says $answer"
-            case "$answer" in
-              PUBLISH) : ;;
-              *) rel=no ;;
-            esac
-          fi
+          # spec: SKILL.md "A release is a declared state, not an event" -- one decision for push, dispatch
+          #       and reconcile alike (shipyard QUEUE 230, release-decision.sh)
+          sh "$SHIPYARD_SCRIPTS/release-decision.sh" --product iterm2 --repo "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/decision"
+          echo "::notice title=release decision::$(tr '\n' ' ' < "$RUNNER_TEMP/decision")"   # an annotation shows before the run ends
+          cat "$RUNNER_TEMP/decision"
+          get() { sed -n "s/^$1=//p" "$RUNNER_TEMP/decision"; }
+          full="$(get version)"; rel="$(get publish)"; mode="$(get mode)"
           { echo "full=$full"; echo "release=$rel"; echo "mode=$mode"; } >> "$GITHUB_OUTPUT"
           echo "version=$full publish=$rel"
 

@@ -28,7 +28,7 @@ This repository builds iTerm2 3.2.9 for Mac OS X 10.9 (x86_64), natively on 10.9
 
 ## Repackaging
 
-`.github/workflows/repackage-on-ingredient-bump.yml` dispatches a `-mavericks.N+1` repackage when the clang22 or Recaulk pin moves on `main`. The upstream's own pins (`UPSTREAM_VERSION`, `components/iterm2/version`, `components/iterm2-resources/version`) make a new upstream release instead. Longboat changes nothing shipped, so it cuts nothing.
+The push that moves the clang22 or Recaulk pin on `main` publishes a `-mavericks.N+1` from its own run (shipyard's `release-decision.sh`). The upstream's own pins (`UPSTREAM_VERSION`, `components/iterm2/version`, `components/iterm2-resources/version`) make a new upstream release instead. Longboat changes nothing shipped, so it cuts nothing.
 
 ## Declared state
 
